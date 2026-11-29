@@ -1,17 +1,5 @@
 import "./globals.css";
-import { Chakra_Petch, Nanum_Gothic } from "next/font/google";
-
-const chakra = Chakra_Petch({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-chakra",
-});
-
-const nanum = Nanum_Gothic({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-nanum",
-});
+import { chakra, nanum } from "./fonts";
 
 export default function RootLayout({
   children,
@@ -32,5 +20,3 @@ export default function RootLayout({
     </html>
   );
 }
-
-export { chakra };

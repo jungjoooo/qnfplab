@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { chakra } from "./layout";
+import { chakra } from "./fonts";
 
 const navItems = [
   { href: "/vision", label: "Vision", meta: "What guides the lab" },

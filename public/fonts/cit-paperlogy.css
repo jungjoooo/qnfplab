@@ -1,0 +1,38 @@
+@font-face {
+  font-family: "Paperlogy";
+  src: url("/fonts/Paperlogy-4Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: url("/fonts/Paperlogy-6SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+}
+.cit-type {
+  font-family: "Paperlogy", "Malgun Gothic", system-ui, sans-serif;
+  font-weight: 400;
+}
+.cit-type :is(h1, h2, strong, b, .font-medium, .font-semibold, .font-bold, button) {
+  font-weight: 600;
+}
+
+
+/* Operator cue only; key input is handled on the separate Paragon computer. */
+.cit-timing { margin: 0 0 10px; padding: 9px 10px; border: 1px solid #cbd5df; border-radius: 8px; background: #f4f7fa; }
+.cit-timing[data-phase="hold"] { border-color: #2f9876; background: #e3f6ec; color: #064d38; }
+.cit-timing[data-phase="release"] { border-color: #5489bd; background: #e8f2ff; color: #153c64; }
+.cit-timing-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.cit-timing-label span { font-size: 0.81rem; }
+.cit-timing-ruler { position: relative; padding-top: 14px; margin: 0 6px; }
+.cit-timing-track, .cit-timing-segments { display: grid; grid-template-columns: 1fr 2fr 1fr; }
+.cit-timing-track { height: 12px; border-radius: 4px; overflow: hidden; gap: 1px; }
+.cit-timing-track > :nth-child(1) { background: #e9b864; }
+.cit-timing-track > :nth-child(2) { background: #44a786; }
+.cit-timing-track > :nth-child(3) { background: #8eafce; }
+.cit-timing-segments { margin: 4px 6px 0; text-align: center; color: #36495d; font-size: 0.7rem; white-space: nowrap; }
+.cit-timing-arrow { position: absolute; top: -2px; transform: translateX(-50%); color: #102d49; font-size: 13px; line-height: 14px; }
+.cit-timing-countdown { font-variant-numeric: tabular-nums; color: inherit; min-width: 3.5em; text-align: right; font-weight: 600; }

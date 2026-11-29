@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { chakra } from "../layout";
+import { chakra } from "../fonts";
 
 const categories = [
   "Lab Director",

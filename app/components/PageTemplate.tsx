@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { chakra } from "../layout";
+import { chakra } from "../fonts";
 
 export default function PageTemplate({
   title,

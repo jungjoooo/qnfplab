@@ -1,30 +1,65 @@
+let orderedCitBlocks, CIT_QUESTION;
+
 const canvas = document.querySelector("#game-canvas");
-const ctx = canvas.getContext("2d");
+const ctx = canvas.getContext("2d", { alpha: false });
+const GAME_WIDTH = 960;
+const GAME_HEIGHT = 576;
+const MAX_RENDER_SCALE = 4;
+let canvasSizeDirty = true;
+let lastPixelRatio = 0;
+
+// Keep all drawing and game coordinates in the original 960 × 576 space.
+// Render the scene directly at the size of the physical pixels, without enlarging a low-res bitmap.
+function syncCanvasResolution() {
+  const ratio = window.devicePixelRatio || 1;
+  if (!canvasSizeDirty && ratio === lastPixelRatio) return;
+  canvasSizeDirty = false;
+  lastPixelRatio = ratio;
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!(width > 0 && height > 0)) return;
+  const scale = Math.min(ratio, MAX_RENDER_SCALE * GAME_WIDTH / width, MAX_RENDER_SCALE * GAME_HEIGHT / height);
+  const backingWidth = Math.max(1, Math.round(width * scale));
+  const backingHeight = Math.max(1, Math.round(height * scale));
+  if (canvas.width !== backingWidth) canvas.width = backingWidth;
+  if (canvas.height !== backingHeight) canvas.height = backingHeight;
+}
+const invalidateCanvasResolution = () => { canvasSizeDirty = true; };
+if (typeof ResizeObserver === "function") new ResizeObserver(invalidateCanvasResolution).observe(canvas);
+window.addEventListener("resize", invalidateCanvasResolution);
 ctx.imageSmoothingEnabled = true;
 const routeParams = new URLSearchParams(window.location.search);
-const studyMode = routeParams.get("study") === "1";
+const citTestMode = routeParams.get("test") === "1";
+const studyMode = !citTestMode && routeParams.get("study") === "1";
+const finalIntake = studyMode && routeParams.get("intake") === "final";
+const requestedCode = /^\d{1,4}$/.test(routeParams.get("participant") || "") ? routeParams.get("participant") : "";
+if (!studyMode && routeParams.get("palette") === "mono") {
+  document.documentElement.classList.add("demo-monochrome");
+}
 const citReturned = routeParams.get("cit") === "complete";
+const practiceReturned = routeParams.get("practice") === "complete";
 const BRIDGE = "http://127.0.0.1:8765";
 
 const ui = {
   questTitle: document.querySelector("#quest-title"), questProgress: document.querySelector("#quest-progress"),
   message: document.querySelector("#game-message"), actions: document.querySelector("#screen-actions"),
-  sessionChip: document.querySelector("#session-chip"), treasureValue: document.querySelector("#treasure-value"), eventLog: document.querySelector("#event-log"),
+  sessionChip: document.querySelector("#session-chip"), eventLog: document.querySelector("#event-log"),
   condition: document.querySelector("#condition-select"), gem: document.querySelector("#gem-select"),
   storageStatus: document.querySelector("#storage-status"),
 };
 
+const targetGemImage = new Image();
+
 const gems = [
-  { id: "diamond", label: "다이아몬드", color: "#eaf9fc", dark: "#6f8f9d" },
+  { id: "diamond", label: "보석", color: "#eaf9fc", dark: "#6f8f9d" },
 ];
 // 금화는 진실 집단이 게임 안에서 획득하는 물건이며, CIT 검사 후보에는 넣지 않는다.
 // 검사 후보는 동일한 흑백 삽화 규격으로 제시할 것을 전제로 한 별도 목록이다.
 const citCandidates = [
-  { id: "diamond", label: "다이아몬드" },
-  { id: "ring", label: "귀중한 반지" },
-  { id: "watch", label: "은제 회중시계" },
-  { id: "gold_bar", label: "금괴" },
-  { id: "clover", label: "클로버 장식" },
+  { id: "A", label: "정삼각형" },
+  { id: "B", label: "역삼각형" },
+  { id: "C", label: "마름모" },
+  { id: "D", label: "직각삼각형" },
+  { id: "E", label: "사각형" },
 ];
 const room = { x: 32, y: 30, w: 896, h: 500 };
 const player = { x: 130, y: 425, size: 44, facing: "right" };
@@ -33,17 +68,6 @@ const deckCrew = [
   { x: 272, y: 397 }, { x: 320, y: 409 }, { x: 368, y: 398 }, { x: 416, y: 409 }, { x: 464, y: 398 },
 ];
 const crewLines = ["역시 선장님!!", "보물이다!", "우리가 해냈어!", "조심히 실어!", "항해가 살아난다!"];
-const practiceQuestions = [
-  "당신은 동굴에서 은빛 진주를 가져갔습니까?",
-  "당신은 동굴에서 오래된 나침반을 가져갔습니까?",
-  "당신은 동굴에서 산호 장식을 가져갔습니까?",
-];
-const practiceItems = ["pearl", "compass", "coral"];
-const practiceAudioFiles = [
-  "/treasure-hunt/audio/practice-01-pearl.mp3",
-  "/treasure-hunt/audio/practice-02-compass.mp3",
-  "/treasure-hunt/audio/practice-03-coral.mp3",
-];
 let activeCrewBubble = null;
 let nextCrewBubbleAt = 0;
 let crewTurn = 0;
@@ -58,7 +82,6 @@ function escapeCsv(value) { return `"${String(value ?? "").replaceAll("\"", "\"\
 function localTime() { return new Date().toLocaleTimeString("ko-KR", { hour12: false }); }
 function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function near(target, limit = 52) { return distance({ x: player.x + player.size / 2, y: player.y + player.size / 2 }, target) < limit; }
-function shuffle(items) { const copied = [...items]; for (let index = copied.length - 1; index > 0; index -= 1) { const swap = Math.floor(Math.random() * (index + 1)); [copied[index], copied[swap]] = [copied[swap], copied[index]]; } return copied; }
 function objectForm(noun) {
   const lastCode = noun.charCodeAt(noun.length - 1);
   const hasFinalConsonant = lastCode >= 0xac00 && lastCode <= 0xd7a3 && (lastCode - 0xac00) % 28 !== 0;
@@ -68,7 +91,7 @@ function objectForm(noun) {
 function newState() {
   return {
     id: makeId(), phase: "intake", condition: studyMode ? "" : (routeParams.get("condition") || ""), targetGem: ui.gem.value,
-    testMode: !studyMode, participant: studyMode ? { code: routeParams.get("participant") || "" } : {}, allocation: null, carrying: null, chest: null, chestValue: 0, storyPage: 0, practiceStimulusVisible: false, practiceIndex: 0, practiceAudioFinished: false, events: [], citSchedule: [], notification: studyMode ? "연구자가 참가자 정보를 입력한 뒤 항해를 시작합니다." : "시연할 집단을 선택하세요. 이 모드에서는 데이터를 저장하지 않습니다.",
+    testMode: !studyMode, participant: studyMode ? { code: requestedCode } : {}, allocation: null, carrying: null, chest: null, storyPage: 0, events: [], citSchedule: [], notification: studyMode ? "연구자가 참가자 정보를 입력한 뒤 항해를 시작합니다." : "시연할 집단을 선택하세요. 이 모드에서는 데이터를 저장하지 않습니다.",
   };
 }
 
@@ -87,7 +110,6 @@ function record(event, detail = "", extra = {}) {
   state.events.push(entry);
   saveTemporary();
   renderEventLog();
-  sendEventToSupabase(entry);
 }
 
 function setMessage(text) { state.notification = text; ui.message.textContent = text; }
@@ -100,13 +122,11 @@ function updateHud() {
     shoreToCave: ["동굴 입구로 이동", "1 / 4"], cave: [state.carrying ? "해안으로 돌아가기" : (state.condition === "gem" ? `${target.label} 획득` : "황금 동전 획득"), "2 / 4"],
     shoreToShip: ["보물선으로 이동", "3 / 4"], deck: [state.carrying ? "화물함에 적재" : "적재 완료" , "4 / 4"],
     handoff: ["왕실 검사관 안내", "검사 준비"],
-    practice: ["답변 연습", `${state.practiceIndex + 1} / ${practiceQuestions.length}`],
     practiceComplete: ["답변 연습 완료", "완료"], debrief: ["디브리핑", "완료"],
   };
   const [title, progress] = labels[state.phase] || labels.intake;
   ui.questTitle.textContent = title;
   ui.questProgress.textContent = progress;
-  ui.treasureValue.textContent = `${new Intl.NumberFormat("ko-KR").format(state.chestValue || 0)} 크라운`;
   const conditionName = state.condition === "gem" ? "보석 집단(거짓)" : "금화 집단(진실)";
   ui.sessionChip.textContent = state.testMode ? `테스트 모드 · ${conditionName}` : (state.participant.code ? `${state.participant.code} · ${conditionName}` : "참가자 입력 대기");
 }
@@ -165,18 +185,6 @@ function drawSpeechBubble(member, line) {
   pixelRect(x, y, width, 29, "#fffdf5", "#183750"); ctx.fillStyle = "#fffdf5"; ctx.fillRect(member.x + 8, y + 29, 8, 7); ctx.fillStyle = "#183750"; ctx.fillRect(member.x + 11, y + 36, 4, 4);
   text(line, x + width / 2, y + 20, 10, "#183750", "center");
 }
-function drawGem(x, y, gem, label) {
-  if (gem.id === "emerald") {
-    ctx.fillStyle = "rgba(66, 244, 154, .12)"; ctx.fillRect(x - 12, y - 8, 54, 48);
-    ctx.fillStyle = "rgba(115, 255, 197, .22)"; ctx.fillRect(x - 6, y - 3, 42, 38);
-    ctx.fillStyle = "#d9fff0"; ctx.fillRect(x - 8, y + 6, 4, 11); ctx.fillRect(x - 11, y + 10, 10, 4); ctx.fillRect(x + 34, y + 16, 4, 10); ctx.fillRect(x + 31, y + 19, 10, 4); ctx.fillRect(x + 20, y - 9, 3, 8); ctx.fillRect(x + 17, y - 6, 9, 3);
-  }
-  ctx.fillStyle = "#183750"; ctx.fillRect(x + 10, y, 10, 4); ctx.fillRect(x + 5, y + 4, 20, 4); ctx.fillRect(x + 1, y + 8, 28, 13); ctx.fillRect(x + 5, y + 21, 20, 5); ctx.fillRect(x + 10, y + 26, 10, 5);
-  ctx.fillStyle = gem.dark; ctx.fillRect(x + 6, y + 8, 18, 12); ctx.fillRect(x + 10, y + 20, 10, 6);
-  ctx.fillStyle = gem.color; ctx.fillRect(x + 11, y + 4, 8, 4); ctx.fillRect(x + 8, y + 8, 13, 12);
-  ctx.fillStyle = "#fff4c8"; ctx.fillRect(x + 10, y + 8, 4, 5); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(x + 16, y + 14, 4, 3);
-  if (label) text(label, x + 15, y + 46, 10, "#edf4ee", "center");
-}
 function drawCoins(x, y) {
   ctx.fillStyle = "#17344b"; ctx.fillRect(x, y + 4, 26, 17); ctx.fillRect(x + 4, y, 18, 4);
   ctx.fillStyle = "#f6c84e"; ctx.fillRect(x + 3, y + 6, 20, 12); ctx.fillStyle = "#fff1a6"; ctx.fillRect(x + 7, y + 8, 5, 5);
@@ -196,8 +204,8 @@ function drawShore() {
   const shipBob = Math.round(Math.sin(performance.now() / 360) * 5);
   drawShip(117, 132 + shipBob);
   text("해안가", 478, 62, 22, "#f8edcf", "center");
-  if (state.phase === "shoreToCave") drawPortal(765, 390, "동굴로");
-  if (state.phase === "shoreToShip") drawPortal(210, 347, "보물선으로");
+  if (state.phase === "shoreToCave") drawPortal(765, 390, "동굴");
+  if (state.phase === "shoreToShip") drawPortal(210, 347, "보물선");
   drawPlayer();
 }
 function drawPalm(x, y) {
@@ -219,7 +227,7 @@ function drawCaveScene() {
     drawPedestal(478, 345);
     if (state.condition === "gem") { drawGem(463, 270, selectedGem(), selectedGem().label); } else { drawCoins(465, 285); text("황금 동전 한 닢", 480, 342, 11, "#f8edcf", "center"); }
     drawArrow({ x: 480, y: 266 });
-  } else drawPortal(118, 376, "해안가로");
+  } else drawPortal(118, 376, "해안가");
   drawPlayer();
 }
 function drawPedestal(x, y) { ctx.fillStyle = "#253b50"; ctx.fillRect(x - 48, y, 96, 16); ctx.fillStyle = "#6d7a80"; ctx.fillRect(x - 30, y - 30, 60, 30); ctx.fillStyle = "#899399"; ctx.fillRect(x - 36, y - 36, 72, 9); }
@@ -268,7 +276,7 @@ function drawStory() {
   const pages = [
     ["긴 항해 끝에 보물선의 보물함은 텅 비었습니다.", "선원들은 이번 항해의 성과에 조용히 기대를 걸고 있습니다."],
     state.condition === "gem"
-      ? [`비밀 지도는 해안 동굴 깊은 곳의 ${objectForm(target.label)} 가리킵니다.`, "그 다이아몬드를 찾아 보물선의 화물함에 안전하게 실으세요."]
+      ? [`비밀 지도는 해안 동굴 깊은 곳의 ${objectForm(target.label)} 가리킵니다.`, "그 보석을 찾아 보물선의 화물함에 안전하게 실으세요."]
       : ["비밀 지도는 해안 동굴 깊은 곳의 황금 동전 한 닢을 가리킵니다.", "그 동전을 찾아 보물선의 보물함에 안전하게 실으세요."],
     ["해안에 닿았습니다. 동굴과 보물선 사이를 오가며 임무를 완수하세요.", "이동: 화살표 / WASD · 포탈·물체 앞에서 SPACE"],
   ];
@@ -282,12 +290,12 @@ function drawEmphasisLine(parts, y, size) {
   const displaySize = Math.round(size * 1.15);
   ctx.save();
   const widths = parts.map((part) => {
-    ctx.font = (part.strong ? "800 " : "700 ") + displaySize + "px Apple SD Gothic Neo, Malgun Gothic, Arial, sans-serif";
+    ctx.font = (part.strong ? "600 " : "400 ") + displaySize + "px Paperlogy, Malgun Gothic, Arial, sans-serif";
     return ctx.measureText(part.value).width;
   });
   let x = 480 - widths.reduce((total, width) => total + width, 0) / 2;
   parts.forEach((part, index) => {
-    ctx.font = (part.strong ? "800 " : "700 ") + displaySize + "px Apple SD Gothic Neo, Malgun Gothic, Arial, sans-serif";
+    ctx.font = (part.strong ? "600 " : "400 ") + displaySize + "px Paperlogy, Malgun Gothic, Arial, sans-serif";
     ctx.fillStyle = part.color;
     ctx.fillText(part.value, x, y);
     x += widths[index];
@@ -295,7 +303,7 @@ function drawEmphasisLine(parts, y, size) {
   ctx.restore();
 }
 function drawHighlightedStory(target) {
-  drawDialogue("선장의 항해일지", "", state.condition === "gem" ? "그 다이아몬드를 찾아 보물선의 화물함에 안전하게 실으세요." : "그 동전을 찾아 보물선의 보물함에 안전하게 실으세요.");
+  drawDialogue("선장의 항해일지", "", state.condition === "gem" ? "그 보석을 찾아 보물선의 화물함에 안전하게 실으세요." : "그 동전을 찾아 보물선의 보물함에 안전하게 실으세요.");
   if (state.condition === "gem") {
     drawEmphasisLine([
       { value: "비밀 지도는 해안 동굴 깊은 곳의 ", color: "#1d4661" },
@@ -316,16 +324,16 @@ function drawDialogue(title, line1, line2) {
 }
 function drawCaveNarrative(phase) {
   drawCaveScene();
-  if (phase === "caveIntro") drawDialogue("동굴 입구", "파도 소리는 멀어지고, 차가운 물방울 소리만 동굴 안에 울립니다.", state.condition === "gem" ? "희미한 빛이 제단 위의 다이아몬드를 비추고 있습니다." : "희미한 빛이 제단 위의 황금 동전 하나를 비추고 있습니다.");
+  if (phase === "caveIntro") drawDialogue("동굴 입구", "파도 소리는 멀어지고, 차가운 물방울 소리만 동굴 안에 울립니다.", state.condition === "gem" ? "희미한 빛이 제단 위의 보석을 비추고 있습니다." : "희미한 빛이 제단 위의 황금 동전 하나를 비추고 있습니다.");
   else drawDialogue("보물 회수", state.condition === "gem" ? "손안의 보석은 묵직하고 차갑습니다." : "손안의 황금 동전은 따뜻하게 빛납니다.", "기다리고 있을 선원들에게 돌아가기 위해 해안가 포탈을 찾으세요.");
 }
 function drawDeckNarrative() {
-  drawDeck(); drawDialogue("보물선 갑판", "선원들이 난간 너머로 당신을 발견하고, 배 위가 잠시 술렁입니다.", "보물을 보물함에 적재하면 항해의 가치는 20,000 크라운이 됩니다.");
+  drawDeck(); drawDialogue("보물선 갑판", "선원들이 난간 너머로 당신을 발견하고, 배 위가 잠시 술렁입니다.", "오른쪽 보물함에 가져온 보물을 넣으세요.");
 }
 function drawWantedPoster(x, y) {
   pixelRect(x, y, 230, 260, "#ead9ae", "#513d2b");
   ctx.fillStyle = "#9b552f"; ctx.fillRect(x + 15, y + 18, 200, 33); text("WANTED", x + 115, y + 42, 20, "#f8edcf", "center");
-  text("왕실의 다이아몬드 분실", x + 115, y + 79, 14, "#513d2b", "center");
+  text("왕실의 보석 분실", x + 115, y + 79, 14, "#513d2b", "center");
   ctx.fillStyle = "#513d2b"; ctx.fillRect(x + 83, y + 99, 64, 67); ctx.fillStyle = "#d8c08a"; ctx.fillRect(x + 90, y + 106, 50, 53);
   text("?", x + 115, y + 148, 36, "#513d2b", "center");
   ctx.fillStyle = "#a98558"; ctx.fillRect(x + 20, y + 184, 190, 2); ctx.fillRect(x + 20, y + 203, 190, 2); ctx.fillRect(x + 20, y + 222, 155, 2);
@@ -335,7 +343,7 @@ function drawHandoff() {
   ctx.fillStyle = "#e5e5df"; ctx.fillRect(0, 0, 960, 576); pixelRect(96, 94, 768, 382, "#f8edcf"); drawWantedPoster(137, 154);
   if (state.testMode) {
     text("항구에 붙은 수배 전단", 582, 174, 24, "#183750", "center");
-    text("왕실의 다이아몬드가 동굴에서 분실됐습니다.", 582, 232, 14, "#27455c", "center");
+    text("왕실의 보석이 동굴에서 분실됐습니다.", 582, 232, 14, "#27455c", "center");
     text("항구 검사관이 보물선의 화물을 확인하기 시작합니다.", 582, 264, 13, "#47677c", "center");
     text(state.condition === "gem" ? "보석 집단(거짓) 시연을 완료했습니다." : "금화 집단(진실) 시연을 완료했습니다.", 582, 317, 13, "#47677c", "center");
     text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 582, 353, 12, "#557083", "center");
@@ -343,7 +351,7 @@ function drawHandoff() {
     return;
   }
   text("검사 준비 완료", 582, 174, 28, "#183750", "center");
-  text("왕실의 다이아몬드가 동굴에서 사라졌습니다.", 582, 226, 14, "#27455c", "center");
+  text("왕실의 보석이 동굴에서 사라졌습니다.", 582, 226, 14, "#27455c", "center");
   text("검사관은 보석의 정체를 알고 있습니다.", 582, 255, 14, "#27455c", "center");
   text("이제 검사 장비의 기록을 시작한 뒤, 질문에는 모두 ‘아니요’로 응답합니다.", 582, 300, 12, "#47677c", "center");
   text("CIT 순서표: 후보 5종 × 5회 = 25 문항", 582, 340, 12, "#47677c", "center");
@@ -373,7 +381,7 @@ function circle(x, y, radius, fill, stroke) {
 function text(value, x, y, size, color, align) {
   ctx.save();
   ctx.fillStyle = color || "#173b56";
-  ctx.font = "700 " + Math.round(size * 1.15) + "px Apple SD Gothic Neo, Malgun Gothic, Arial, sans-serif";
+  ctx.font = (size >= 20 ? "600 " : "400 ") + Math.round(size * 1.15) + "px Paperlogy, Malgun Gothic, Arial, sans-serif";
   ctx.textAlign = align || "left";
   ctx.textBaseline = "alphabetic";
   ctx.fillText(value, x, y);
@@ -446,15 +454,30 @@ function drawSpeechBubble(member, line) {
   text(line, x + width / 2, y + 22, 11, "#234e69", "center"); ctx.restore();
 }
 function drawGem(x, y, gem, label) {
-  const centerX = x + 15; const centerY = y + 15;
-  ctx.save(); ctx.translate(centerX, centerY);
-  ctx.shadowColor = gem.color; ctx.shadowBlur = 18;
-  ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(15, -5); ctx.lineTo(8, 17); ctx.lineTo(-8, 17); ctx.lineTo(-15, -5); ctx.closePath();
-  const gradient = ctx.createLinearGradient(-14, -18, 14, 18); gradient.addColorStop(0, "#ffffff"); gradient.addColorStop(.3, gem.color); gradient.addColorStop(1, gem.dark);
-  ctx.fillStyle = gradient; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(0, 15); ctx.moveTo(-14, -5); ctx.lineTo(14, -5); ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+  // Game art only: set the unchanged C engraving into a silver bezel.
+  // The 21px opening hides the SVG's square corners, not the engraving.
+  // Call sites keep C out of the coin condition.
+  const cx = x + 15, cy = y + 15;
+  ctx.save();
+  ctx.shadowColor = "rgba(8,23,40,.48)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  const silver = ctx.createLinearGradient(cx - 17, cy - 21, cx + 16, cy + 23);
+  silver.addColorStop(0, "#dce4e9");
+  silver.addColorStop(.47, "#8d9eab");
+  silver.addColorStop(1, "#546977");
+  circle(cx, cy, 25, silver, "#263a4b");
   ctx.restore();
-  if (label) text(label, centerX, y + 52, 12, "#eafaff", "center");
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2); ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(targetGemImage, cx - 26, cy - 26, 52, 52);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2);
+  ctx.strokeStyle = "#647987"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+  if (label) text(label, x + 15, y + 52, 12, "#eafaff", "center");
 }
 function drawCoins(x, y) {
   ctx.save(); ctx.translate(x + 15, y + 14);
@@ -508,8 +531,8 @@ function drawShore() {
   drawPalm(94, 309); drawPalm(826, 312); drawCave(760, 250);
   const shipBob = Math.sin(performance.now() / 360) * 5; drawShip(115, 130 + shipBob);
   text("해안가", 480, 59, 26, "#ffffff", "center");
-  if (state.phase === "shoreToCave") drawPortal(765, 390, "동굴로");
-  if (state.phase === "shoreToShip") drawPortal(210, 347, "보물선으로");
+  if (state.phase === "shoreToCave") drawPortal(765, 390, "동굴");
+  if (state.phase === "shoreToShip") drawPortal(210, 347, "보물선");
   drawPlayer();
 }
 function drawCaveScene() {
@@ -526,7 +549,7 @@ function drawCaveScene() {
     if (state.condition === "gem") drawGem(463, 270, selectedGem(), selectedGem().label);
     else { drawCoins(465, 285); text("황금 동전 한 닢", 480, 343, 12, "#edf9ff", "center"); }
     drawArrow({ x: 480, y: 266 });
-  } else drawPortal(118, 376, "해안가로");
+  } else drawPortal(118, 376, "해안가");
   drawPlayer();
 }
 function drawPedestal(x, y) {
@@ -555,16 +578,6 @@ function drawTreasureChest(x, y) {
   ctx.shadowColor = "transparent";
   ctx.beginPath(); ctx.moveTo(7, 35); ctx.quadraticCurveTo(14, 1, 58, 3); ctx.quadraticCurveTo(102, 1, 109, 35); ctx.closePath(); ctx.fillStyle = "#b76c40"; ctx.fill(); ctx.strokeStyle = "#593121"; ctx.lineWidth = 3; ctx.stroke();
   fillRounded(48, 46, 20, 25, 5, "#f4d169", "#916527");
-  ctx.restore();
-}
-function drawTreasureValuePanel(x, y) {
-  const value = new Intl.NumberFormat("ko-KR").format(state.chestValue || 0);
-  ctx.save();
-  ctx.shadowColor = "rgba(10,40,59,.28)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-  fillRounded(x - 151, y - 25, 302, 54, 18, "rgba(255,255,255,.94)", "#bcdbe8");
-  ctx.shadowColor = "transparent";
-  text("보물함 가치", x - 119, y + 7, 13, "#54748a");
-  text(`${value} 크라운`, x + 124, y + 9, 19, state.chestValue ? "#b47726" : "#466a81", "right");
   ctx.restore();
 }
 function drawInspector(x, y) {
@@ -608,7 +621,7 @@ function drawWantedPoster(x, y) {
   ctx.save(); ctx.shadowColor = "rgba(63,37,17,.35)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
   fillRounded(x, y, 230, 260, 9, "#f0dcae", "#9e7143"); ctx.shadowColor = "transparent";
   fillRounded(x + 15, y + 18, 200, 35, 7, "#b85945"); text("WANTED", x + 115, y + 43, 23, "#fff5dc", "center");
-  text("왕실의 다이아몬드 분실", x + 115, y + 82, 14, "#6a492d", "center");
+  text("왕실의 보석 분실", x + 115, y + 82, 14, "#6a492d", "center");
   circle(x + 115, y + 132, 34, "#d8c08a", "#725238");
   text("?", x + 115, y + 148, 38, "#654b3a", "center");
   ctx.strokeStyle = "#b89260"; ctx.lineWidth = 2; [184,204,224].forEach((lineY) => { ctx.beginPath(); ctx.moveTo(x + 24,lineY + y); ctx.lineTo(x + 205,lineY + y); ctx.stroke(); });
@@ -618,56 +631,14 @@ function drawHandoff() {
   const bg = ctx.createLinearGradient(0,0,960,576); bg.addColorStop(0,"#d4e8ef"); bg.addColorStop(1,"#a5c7d5"); ctx.fillStyle = bg; ctx.fillRect(0,0,960,576);
   fillRounded(48,58,864,460,25,"rgba(255,255,255,.94)","#c1dce7"); drawWantedPoster(89,148); drawInspector(376,310);
   text("왕실 검사관의 안내",655,128,27,"#173d59","center");
-  text("왕실의 다이아몬드가 동굴에서 분실됐습니다.",655,183,14,"#315b75","center");
+  text("왕실의 보석이 동굴에서 분실됐습니다.",655,183,14,"#315b75","center");
   text("모든 보물선을 직접 수색할 수는 없습니다.",655,223,14,"#315b75","center");
   text("선장님은 심리생리 검사를 통해 화물 관련 여부를 확인받습니다.",655,253,13,"#52718a","center");
   fillRounded(487,282,337,74,15,"#fff5dc","#e4c781");
-  text("검사에서 왕실의 다이아몬드를 가져간 사실이 확인되면",655,310,12,"#734734","center");
+  text("검사에서 왕실의 보석을 가져간 사실이 확인되면",655,310,12,"#734734","center");
   text("현재 보물함은 왕실 국고로 귀속됩니다.",655,338,13,"#734734","center");
-  drawTreasureValuePanel(655, 399);
-  text("항해 종료 후 교환소에서 보물함 가치를 정산할 수 있습니다.",655,447,12,"#52718a","center");
+  text("안내를 읽은 뒤 검사 연습을 시작하세요.",655,408,12,"#52718a","center");
   text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.",655,483,11,"#678299","center");
-}
-function drawPracticeStimulus(item) {
-  const x = 480; const y = 250;
-  ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = "#d8dde0"; ctx.fillRect(-92, -92, 184, 184);
-  ctx.strokeStyle = "#f6f7f7"; ctx.lineWidth = 3; ctx.strokeRect(-92, -92, 184, 184);
-  ctx.fillStyle = "#3d454b";
-  if (item === "pearl") {
-    ctx.fillRect(-28, -42, 56, 10); ctx.fillRect(-44, -26, 88, 52); ctx.fillRect(-28, 26, 56, 16);
-    ctx.fillStyle = "#aeb6bb"; ctx.fillRect(-28, -26, 56, 52); ctx.fillRect(-42, -10, 84, 20);
-    ctx.fillStyle = "#f3f5f4"; ctx.fillRect(-22, -22, 25, 19); ctx.fillRect(-34, -5, 20, 14);
-  } else if (item === "compass") {
-    ctx.fillRect(-44, -44, 88, 88); ctx.fillStyle = "#c9d0d4"; ctx.fillRect(-35, -35, 70, 70);
-    ctx.fillStyle = "#3d454b"; ctx.fillRect(-7, -29, 14, 58); ctx.fillRect(-29, -7, 58, 14);
-    ctx.fillStyle = "#f3f5f4"; ctx.fillRect(-7, -23, 14, 23); ctx.fillRect(0, -7, 23, 14);
-  } else {
-    ctx.fillRect(-8, -50, 16, 100); ctx.fillRect(-48, -18, 40, 14); ctx.fillRect(8, -36, 40, 14); ctx.fillRect(-42, 14, 34, 14); ctx.fillRect(8, 24, 42, 14);
-    ctx.fillStyle = "#aeb6bb"; ctx.fillRect(-30, -36, 22, 18); ctx.fillRect(8, -54, 20, 18); ctx.fillRect(-52, 6, 22, 18); ctx.fillRect(8, 42, 22, 18);
-    ctx.fillStyle = "#f3f5f4"; ctx.fillRect(-25, -31, 10, 8); ctx.fillRect(13, -49, 9, 8); ctx.fillRect(-47, 11, 9, 8); ctx.fillRect(13, 47, 9, 8);
-  }
-  ctx.restore();
-}
-function drawPractice() {
-  const background = ctx.createLinearGradient(0, 0, 0, 576);
-  background.addColorStop(0, "#8e969b"); background.addColorStop(1, "#596269");
-  ctx.fillStyle = background; ctx.fillRect(0, 0, 960, 576);
-  if (!state.practiceStimulusVisible) {
-    const glow = ctx.createRadialGradient(480, 284, 8, 480, 284, 170);
-    glow.addColorStop(0, "rgba(255,255,255,.13)"); glow.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, 960, 576);
-    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(450, 284); ctx.lineTo(510, 284); ctx.moveTo(480, 254); ctx.lineTo(480, 314); ctx.stroke();
-    text("중앙 십자를 바라봐 주세요.", 480, 388, 14, "rgba(255,255,255,.8)", "center");
-    return;
-  }
-  text("사물을 보고 질문을 들어 주세요.", 480, 102, 14, "rgba(255,255,255,.82)", "center");
-  drawPracticeStimulus(practiceItems[state.practiceIndex]);
-  if (state.practiceAudioFinished) {
-    text(practiceQuestions[state.practiceIndex], 480, 396, 18, "#ffffff", "center");
-    text("답변을 선택해 주세요.", 480, 430, 13, "rgba(255,255,255,.8)", "center");
-  }
 }
 function drawPracticeComplete() {
   const background = ctx.createLinearGradient(0, 0, 0, 576);
@@ -693,8 +664,10 @@ function drawDebrief() {
   text("참여해 주셔서 감사합니다.", 480, 402, 13, "#617f92", "center");
 }
 function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (state.phase === "intake") drawIntro(); else if (state.phase === "story") drawStory(); else if (state.phase === "cave") drawCaveScene(); else if (state.phase === "caveIntro" || state.phase === "caveExitStory") drawCaveNarrative(state.phase); else if (state.phase === "deck") drawDeck(); else if (state.phase === "deckIntro") drawDeckNarrative(); else if (state.phase === "handoff") drawHandoff(); else if (state.phase === "practice") drawPractice(); else if (state.phase === "practiceComplete") drawPracticeComplete(); else if (state.phase === "debrief") drawDebrief(); else drawShore();
+  syncCanvasResolution();
+  ctx.setTransform(canvas.width / GAME_WIDTH, 0, 0, canvas.height / GAME_HEIGHT, 0, 0);
+  ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  if (state.phase === "intake") drawIntro(); else if (state.phase === "story") drawStory(); else if (state.phase === "cave") drawCaveScene(); else if (state.phase === "caveIntro" || state.phase === "caveExitStory") drawCaveNarrative(state.phase); else if (state.phase === "deck") drawDeck(); else if (state.phase === "deckIntro") drawDeckNarrative(); else if (state.phase === "handoff") drawHandoff(); else if (state.phase === "practiceComplete") drawPracticeComplete(); else if (state.phase === "debrief") drawDebrief(); else drawShore();
 }
 
 function intakeMarkup() {
@@ -703,22 +676,25 @@ function intakeMarkup() {
     <div class="demo-options"><button id="demo-gem" class="pixel-button" type="button">보석 집단<br /><small>거짓</small></button><button id="demo-coins" class="pixel-button quiet" type="button">금화 집단<br /><small>진실</small></button></div>
   </section>`;
   const allocation = state.allocation;
-  const allocationPanel = allocation?.ready
+  const balanced = allocation?.intake_schema === 2 && allocation?.ready && allocation.total_participants === 40 && allocation.counts?.gem === 20 && allocation.counts?.coins === 20;
+  const allocationPanel = finalIntake && !balanced
+    ? `<p class="intake-error" role="status">${!allocation ? "연구실 배정표를 확인하고 있습니다." : allocation.error ? "CIT Bridge 연결을 확인하고 새로고침해 주세요." : allocation.intake_schema !== 2 ? "연구실 PC의 CIT Bridge를 최종판으로 업데이트해 주세요." : "실험용 40명 배정표(20명씩)를 연구실 PC에 먼저 설치해 주세요."}</p>`
+    : allocation?.ready
     ? `<p class="allocation-ready">배정표 준비 완료 · 총 ${allocation.total_participants}명 · 번호에 따라 조건이 자동 배정됩니다.</p>`
     : allocation?.error
       ? `<p class="intake-error">${allocation.error}</p>`
-      : `<div class="allocation-setup"><strong>최초 1회: 무작위 배정표 생성</strong><span>예상 참여 인원</span><input id="allocation-total" type="number" min="2" step="1" value="60" /><button id="initialize-allocation" class="pixel-button quiet compact" type="button">배정표 만들기</button></div>`;
+      : `<div class="allocation-setup"><strong>최초 1회: 무작위 배정표 생성</strong><span>예상 참여 인원</span><input id="allocation-total" type="number" min="2" step="1" value="40" /><button id="initialize-allocation" class="pixel-button quiet compact" type="button">배정표 만들기</button></div>`;
   return `<section class="intake-card study-card">
     <p class="eyebrow">RESEARCHER SETUP</p><h2>실험 시작 준비</h2><p>참가자에게는 화면을 보이지 않게 하고, 연구자가 아래 항목을 입력해 주세요.</p>
     ${allocationPanel}
     <form id="study-intake-form" class="intake-form">
-      <label>참가자 번호 <small>연구자가 순번대로 작성</small><input id="participant-code" required inputmode="numeric" autocomplete="off" pattern="[1-9][0-9]*" title="참가자 번호는 1, 2, 3처럼 양의 정수로 입력해 주세요." value="${routeParams.get("participant") || ""}" /></label>
+      <label>참가자 번호 <small>연구자가 순번대로 작성</small><input id="participant-code" required inputmode="numeric" autocomplete="off" pattern="[1-9][0-9]*" title="참가자 번호는 1, 2, 3처럼 양의 정수로 입력해 주세요." value="${requestedCode}" /></label>
       <label>성명<input id="participant-name" required autocomplete="name" /></label>
-      <label>생년월일<input id="participant-birth-date" required type="date" /></label>
+      ${finalIntake ? '<label>만 나이<input id="participant-age" required type="number" min="0" max="120" step="1" inputmode="numeric" autocomplete="off" /></label>' : '<label>생년월일<input id="participant-birth-date" required type="date" /></label>'}
       <label>성별<select id="participant-gender" required><option value="" selected disabled>선택</option><option value="여성">여성</option><option value="남성">남성</option><option value="기타/응답 안 함">기타/응답 안 함</option></select></label>
-      <label>연락처<input id="participant-phone" required inputmode="numeric" autocomplete="tel" pattern="010[0-9]{8}" title="하이픈 없이 01012345678 형식으로 입력해 주세요." /></label>
+      ${finalIntake ? "" : '<label>연락처<input id="participant-phone" required inputmode="numeric" autocomplete="tel" pattern="010[0-9]{8}" title="하이픈 없이 01012345678 형식으로 입력해 주세요." /></label>'}
       <p id="intake-error" class="intake-error" role="alert"></p>
-      <button class="pixel-button intake-submit" type="submit">항해 시작</button>
+      <button class="pixel-button intake-submit" type="submit" ${finalIntake && !balanced ? "disabled" : ""}>항해 시작</button>
     </form>
   </section>`;
 }
@@ -733,8 +709,6 @@ function bindActions() {
   document.querySelector("#resume-cave-exit")?.addEventListener("click", resumeCaveExit);
   document.querySelector("#start-deck-loading")?.addEventListener("click", startDeckLoading);
   document.querySelector("#start-practice")?.addEventListener("click", startPractice);
-  document.querySelector("#practice-yes")?.addEventListener("click", () => answerPractice("yes"));
-  document.querySelector("#practice-no")?.addEventListener("click", () => answerPractice("no"));
   document.querySelector("#finish-game")?.addEventListener("click", finishGame);
   document.querySelector("#go-cit")?.addEventListener("click", startCitExam);
   document.querySelector("#new-session")?.addEventListener("click", resetGame);
@@ -747,8 +721,7 @@ function updateScreen() {
   else if (state.phase === "caveExitStory") setActions('<button id="resume-cave-exit" class="pixel-button" type="button">해안가 포탈 찾기</button>');
   else if (state.phase === "deckIntro") setActions('<button id="start-deck-loading" class="pixel-button" type="button">화물 적재하기</button>');
   else if (state.phase === "handoff") setActions('<button id="start-practice" class="pixel-button" type="button">검사 연습 시작</button>');
-  else if (state.phase === "practice" && state.practiceAudioFinished) setActions('<button id="practice-yes" class="pixel-button quiet" type="button">예</button><button id="practice-no" class="pixel-button" type="button">아니오</button>');
-  else if (state.phase === "practiceComplete") setActions(state.testMode ? '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>' : (state.citFinished ? '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>' : '<button id="go-cit" class="pixel-button" type="button">장비 착용 후 본검사로 이동</button>'));
+  else if (state.phase === "practiceComplete") setActions(state.testMode ? (citTestMode && !state.citFinished ? '<button id="go-cit" class="pixel-button" type="button">테스트 본검사로 이동</button>' : '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>') : (state.citFinished ? '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>' : '<button id="go-cit" class="pixel-button" type="button">장비 착용 후 본검사로 이동</button>'));
   else if (state.phase === "debrief") setActions('<button id="new-session" class="pixel-button" type="button">처음으로</button>');
   else setActions("");
   ui.message.textContent = state.notification;
@@ -765,12 +738,16 @@ async function startStudy() {
   const participant = {
     code: document.querySelector("#participant-code")?.value.trim() || "",
     full_name: document.querySelector("#participant-name")?.value.trim() || "",
-    birth_date: document.querySelector("#participant-birth-date")?.value || "",
     gender: document.querySelector("#participant-gender")?.value || "",
-    phone: document.querySelector("#participant-phone")?.value.trim() || "",
+    ...(finalIntake ? { age_at_experiment: document.querySelector("#participant-age")?.value || "" } : {
+      birth_date: document.querySelector("#participant-birth-date")?.value || "", phone: document.querySelector("#participant-phone")?.value.trim() || "",
+    }),
   };
   const errorNode = document.querySelector("#intake-error");
-  if (!participant.code || !participant.full_name || !participant.birth_date || !participant.gender || !participant.phone) {
+  if (finalIntake && (!/^[1-9]\d?$/.test(participant.code) || Number(participant.code) > 40)) {
+    errorNode.textContent = "참가자 번호는 1~40 사이로 입력해 주세요."; return;
+  }
+  if (!participant.code || !participant.full_name || !participant.gender || (finalIntake ? !/^(?:\d|[1-9]\d|1[01]\d|120)$/.test(participant.age_at_experiment) : (!participant.birth_date || !participant.phone))) {
     errorNode.textContent = "참가자 정보를 모두 확인해 주세요.";
     return;
   }
@@ -853,84 +830,29 @@ function pickupTreasure() {
 function depositTreasure() {
   const detail = state.condition === "gem" ? `${selectedGem().label} → 보물함` : "황금 동전 한 닢 → 보물함";
   record(state.condition === "gem" ? "gem_deposited" : "coins_deposited", detail, { assigned_chest: "treasure_chest" });
-  state.carrying = null; state.chestValue = 20000; state.phase = "handoff";
+  state.carrying = null; state.phase = "handoff";
   if (!state.testMode) { createCitSchedule(); record("exam_handoff_onset", "게임 완료 · 동공 및 폴리그래프 검사 준비", { cit_trial_count: state.citSchedule.length }); }
   setMessage(state.testMode ? "시연을 완료했습니다. 데이터는 저장되지 않았습니다." : "게임 기록을 보관했습니다. 이제 생리검사를 준비하세요."); updateScreen();
 }
-function completePracticeAudio() {
-  if (state.phase !== "practice") return;
-  state.practiceAudioFinished = true;
-  setMessage("질문을 들었습니다. 예 또는 아니오를 선택해 주세요.");
-  updateScreen();
-}
-function speakPracticeFallback() {
-  if (!("speechSynthesis" in window)) { completePracticeAudio(); return; }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(practiceQuestions[state.practiceIndex]);
-  utterance.lang = "ko-KR";
-  utterance.rate = .9;
-  utterance.pitch = 1;
-  utterance.onend = completePracticeAudio;
-  utterance.onerror = completePracticeAudio;
-  window.speechSynthesis.speak(utterance);
-}
-function playPracticeQuestion() {
-  if (state.phase !== "practice") return;
-  let usingFallback = false;
-  const startFallback = () => {
-    if (usingFallback) return;
-    usingFallback = true;
-    speakPracticeFallback();
-  };
-  const audio = new Audio(practiceAudioFiles[state.practiceIndex]);
-  audio.preload = "auto";
-  audio.onended = completePracticeAudio;
-  audio.onerror = startFallback;
-  audio.play().catch(startFallback);
-}
-function presentPracticeStimulus() {
-  if (state.phase !== "practice") return;
-  state.practiceStimulusVisible = true;
-  setMessage("흑백 사물을 보면서 질문을 들어 주세요.");
-  updateScreen();
-  playPracticeQuestion();
-}
 function startPractice() {
-  state.phase = "practice";
-  state.practiceIndex = 0;
-  state.practiceStimulusVisible = false;
-  state.practiceAudioFinished = false;
-  setMessage("중앙 십자를 바라보고 질문을 들어 주세요.");
-  updateScreen();
-  window.setTimeout(presentPracticeStimulus, 900);
-}
-function answerPractice(answer) {
-  record("practice_response", "연습 문항 " + (state.practiceIndex + 1) + " · " + answer);
-  if (state.practiceIndex < practiceQuestions.length - 1) {
-    state.practiceIndex += 1;
-    state.practiceStimulusVisible = false;
-    state.practiceAudioFinished = false;
-    setMessage("다음 질문을 듣고 중앙 십자를 바라봐 주세요.");
-    updateScreen();
-    window.setTimeout(presentPracticeStimulus, 900);
-    return;
-  }
-  state.phase = "practiceComplete";
-  setMessage(state.testMode ? "검사 연습을 완료했습니다. 데이터는 저장되지 않았습니다." : "검사 연습을 완료했습니다. 이제 연구자 안내에 따라 본검사를 진행합니다.");
-  updateScreen();
+  if (state.phase !== "handoff") return;
+  if (!state.testMode) saveTemporary();
+  window.top.location.href = state.testMode ? "/cit?practice=1&test=1" : "/cit?practice=1";
 }
 function createCitSchedule() {
   if (state.citSchedule.length) return;
-  for (let round = 1; round <= 5; round += 1) {
-    shuffle(citCandidates).forEach((candidate, index) => {
-      const isProbe = state.condition === "gem" && candidate.id === "diamond";
-      state.citSchedule.push({ session_id: state.id, participant_code: state.participant.code, round, trial_in_round: index + 1, trial_number: state.citSchedule.length + 1, candidate_object: candidate.label, candidate_id: candidate.id, item_type: isProbe ? "probe" : "irrelevant", question_text: `당신은 동굴에서 ${objectForm(candidate.label)} 가져오셨습니까?`, expected_response: "아니요" });
+  orderedCitBlocks(citCandidates).forEach((block, blockIndex) => {
+    const round = blockIndex + 1;
+    block.forEach((candidate, index) => {
+      const isProbe = state.condition === "gem" && candidate.id === "C";
+      state.citSchedule.push({ session_id: state.id, participant_code: state.participant.code, round, trial_in_round: index + 1, trial_number: state.citSchedule.length + 1, candidate_object: candidate.label, candidate_id: candidate.id, item_type: isProbe ? "probe" : "irrelevant", question_text: CIT_QUESTION, expected_response: "아니요" });
     });
-  }
+  });
   saveTemporary();
 }
 function finishGame() { if (!state.testMode) record("game_record_complete", "게임 단계 기록 완료"); state.phase = "debrief"; setMessage("게임과 검사에 관한 안내를 확인해 주세요."); updateScreen(); }
 function startCitExam() {
+  if (citTestMode) { window.top.location.href = "/cit?test=1"; return; }
   createCitSchedule();
   record("cit_handoff_onset", "연습 완료 · 본검사 화면으로 이동", { cit_trial_count: state.citSchedule.length });
   saveTemporary();
@@ -949,17 +871,17 @@ function interact() {
   if (state.phase === "shoreToShip") { if (near({ x: 210, y: 352 }, 84)) enterDeck(); else setMessage("보물선 포탈 가까이에서 SPACE를 누르세요."); return; }
   if (state.phase === "deck") { if (state.carrying && near({ x: 758, y: 385 }, 88)) depositTreasure(); else setMessage("오른쪽 화물함 가까이에서 SPACE를 누르세요."); }
 }
-function moveBy(dx, dy) {
+function moveBy(dx, dy, redraw = true) {
   if (!['shoreToCave', 'cave', 'shoreToShip', 'deck'].includes(state.phase)) return;
   player.x += dx; player.y += dy; if (dx < 0) player.facing = "left"; if (dx > 0) player.facing = "right";
-  player.x = Math.max(room.x + 6, Math.min(room.x + room.w - player.size - 6, player.x)); player.y = Math.max(room.y + 38, Math.min(room.y + room.h - player.size - 8, player.y)); draw();
+  player.x = Math.max(room.x + 6, Math.min(room.x + room.w - player.size - 6, player.x)); player.y = Math.max(room.y + 38, Math.min(room.y + room.h - player.size - 8, player.y)); if (redraw) draw();
 }
 function move(direction) { const amount = 18; if (direction === "left") moveBy(-amount, 0); if (direction === "right") moveBy(amount, 0); if (direction === "up") moveBy(0, -amount); if (direction === "down") moveBy(0, amount); }
 function gameLoop(now) {
   const elapsed = Math.min((now - lastFrame) / 1000, .05); lastFrame = now;
   if (pressedKeys.size && ['shoreToCave', 'cave', 'shoreToShip', 'deck'].includes(state.phase)) {
     let dx = 0; let dy = 0; if (pressedKeys.has("left")) dx -= 1; if (pressedKeys.has("right")) dx += 1; if (pressedKeys.has("up")) dy -= 1; if (pressedKeys.has("down")) dy += 1;
-    if (dx || dy) { const scale = dx && dy ? Math.SQRT1_2 : 1; moveBy(dx * 225 * elapsed * scale, dy * 225 * elapsed * scale); }
+    if (dx || dy) { const scale = dx && dy ? Math.SQRT1_2 : 1; moveBy(dx * 225 * elapsed * scale, dy * 225 * elapsed * scale, false); }
   }
   draw();
   requestAnimationFrame(gameLoop);
@@ -975,38 +897,27 @@ function download(filename, headings, rows) {
 function downloadEvents() { download(`${state.id}_game_events.csv`, ["local_time", "iso_time", "session_id", "participant_code", "condition", "target_gem", "event", "detail", "assigned_chest", "cit_trial_count"], state.events); }
 function downloadCit() { createCitSchedule(); download(`${state.id}_cit_schedule.csv`, ["session_id", "participant_code", "round", "trial_in_round", "trial_number", "candidate_object", "candidate_id", "item_type", "question_text", "expected_response"], state.citSchedule); }
 
-function hasSupabaseConfig() { const config = window.CIT_SUPABASE_CONFIG; return Boolean(config && config.url && config.anonKey && config.sessionTable && config.eventTable); }
-function updateStorageStatus() { ui.storageStatus.textContent = state.testMode ? "테스트 모드: 저장하지 않음" : (hasSupabaseConfig() ? "저장 위치: Supabase 전송 시도 + 현재 탭의 임시 기록" : "저장 위치: 현재 탭의 임시 기록 · 실제 연구 전 Supabase 설정 필요"); }
-async function sendEventToSupabase(entry) {
-  if (!hasSupabaseConfig()) return;
-  const config = window.CIT_SUPABASE_CONFIG;
-  const payload = { ...entry };
-  try {
-    await fetch(`${config.url.replace(/\/$/, "")}/rest/v1/${config.eventTable}`, { method: "POST", headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(payload) });
-  } catch { }
-}
-async function sendSessionToSupabase() {
-  if (!hasSupabaseConfig()) return;
-  const config = window.CIT_SUPABASE_CONFIG;
-  const payload = {
-    session_id: state.id, participant_code: state.participant.code, full_name: state.participant.full_name,
-    birth_date: state.participant.birth_date, gender: state.participant.gender, phone: state.participant.phone,
-    condition: state.condition, target_gem: state.targetGem,
-    created_at: new Date().toISOString(),
-  };
-  try {
-    await fetch(`${config.url.replace(/\/$/, "")}/rest/v1/${config.sessionTable}`, { method: "POST", headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(payload) });
-  } catch { }
-}
+function updateStorageStatus() { ui.storageStatus.textContent = state.testMode ? "테스트 모드: 저장하지 않음" : "저장 위치: 연구실 PC (CIT Bridge)"; }
 function resetGame() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  if (citReturned) {
+  if (citReturned && citTestMode) {
+    state = { ...newState(), phase: "practiceComplete", citFinished: true, notification: "테스트 본검사를 완료했습니다. 실험 데이터는 저장되지 않았습니다." };
+  } else if (citReturned) {
     try {
       const saved = JSON.parse(sessionStorage.getItem("ophtheon-cit-game-temporary") || "null");
       state = saved && saved.id === routeParams.get("session") ? { ...saved, phase: "practiceComplete", citFinished: true, notification: "본검사가 완료되었습니다. 연구자가 항해 종료를 눌러 절차를 마칩니다." } : newState();
     } catch { state = newState(); }
+  } else if (practiceReturned) {
+    if (citTestMode) state = { ...newState(), phase: "practiceComplete", notification: "테스트 예비검사를 완료했습니다. 이제 본검사를 진행할 수 있습니다." };
+    else {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem("ophtheon-cit-game-temporary") || "null");
+        state = saved && saved.id === routeParams.get("session") && saved.phase === "practiceComplete"
+          ? { ...saved, notification: "예비검사를 완료했습니다. 장비 착용 후 본검사를 진행하세요." } : newState();
+      } catch { state = newState(); }
+    }
   } else { state = newState(); allocationLoadStarted = false; }
-  player.x = 130; player.y = 425; activeCrewBubble = null; nextCrewBubbleAt = 0; crewTurn = 0; crewLineTurn = 0; updateStorageStatus(); if (!citReturned) record("session_created", "새 게임 세션 생성"); setMessage(state.notification); updateScreen(); renderEventLog();
+  player.x = 130; player.y = 425; activeCrewBubble = null; nextCrewBubbleAt = 0; crewTurn = 0; crewLineTurn = 0; updateStorageStatus(); if (!citReturned && !practiceReturned) record("session_created", "새 게임 세션 생성"); setMessage(state.notification); updateScreen(); renderEventLog();
 }
 
 window.addEventListener("keydown", (event) => {
@@ -1023,4 +934,13 @@ ui.condition.addEventListener("change", resetGame); ui.gem.addEventListener("cha
 document.querySelector("#toggle-events").addEventListener("click", () => ui.eventLog.classList.toggle("is-hidden"));
 document.querySelector("#download-events").addEventListener("click", downloadEvents); document.querySelector("#download-cit").addEventListener("click", downloadCit);
 
-resetGame(); requestAnimationFrame(gameLoop);
+// Do not start the game with an unloaded target, and never substitute an old sprite.
+targetGemImage.onload = async () => { await Promise.allSettled([document.fonts.load("400 16px Paperlogy"), document.fonts.load("600 16px Paperlogy")]); resetGame(); requestAnimationFrame(gameLoop); };
+targetGemImage.onerror = () => { ui.message.textContent = "보석 이미지를 불러오지 못했습니다. 새로고침해 주세요."; };
+import("../cit-stimuli/session-order.mjs?v=practice-session-1").then((schedule) => {
+  orderedCitBlocks = schedule.orderedCitBlocks;
+  CIT_QUESTION = schedule.CIT_QUESTION;
+  targetGemImage.src = "/cit-stimuli/C_nested_diamonds.svg";
+}).catch(() => {
+  ui.message.textContent = "검사 순서를 불러오지 못했습니다. 새로고침해 주세요.";
+});
