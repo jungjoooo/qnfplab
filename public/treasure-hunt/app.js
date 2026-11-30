@@ -193,10 +193,6 @@ function drawSpeechBubble(member, line) {
   pixelRect(x, y, width, 29, "#fffdf5", "#183750"); ctx.fillStyle = "#fffdf5"; ctx.fillRect(member.x + 8, y + 29, 8, 7); ctx.fillStyle = "#183750"; ctx.fillRect(member.x + 11, y + 36, 4, 4);
   text(line, x + width / 2, y + 20, 10, "#183750", "center");
 }
-function drawCoins(x, y) {
-  ctx.fillStyle = "#17344b"; ctx.fillRect(x, y + 4, 26, 17); ctx.fillRect(x + 4, y, 18, 4);
-  ctx.fillStyle = "#f6c84e"; ctx.fillRect(x + 3, y + 6, 20, 12); ctx.fillStyle = "#fff1a6"; ctx.fillRect(x + 7, y + 8, 5, 5);
-}
 function drawSea() {
   ctx.fillStyle = "#86c4db"; ctx.fillRect(0, 0, 960, 576);
   ctx.fillStyle = "#b7dfdf"; ctx.fillRect(0, 266, 960, 310);
@@ -321,7 +317,7 @@ function drawHighlightedStory(target) {
   } else {
     drawEmphasisLine([
       { value: "비밀 지도는 해안 동굴 깊은 곳의 ", color: "#1d4661" },
-      { value: "황금 동전", color: "#d69616", strong: true },
+      { value: "황금 동전", color: "#333333", strong: true },
       { value: " 한 닢을 가리킵니다.", color: "#1d4661" },
     ], 414, 14);
   }
@@ -487,12 +483,16 @@ function drawGem(x, y, gem, label) {
   ctx.restore();
   if (label) text(label, x + 15, y + 52, 12, "#eafaff", "center");
 }
+// One grayscale coin, kept distinct from the five CIT shapes.
 function drawCoins(x, y) {
-  ctx.save(); ctx.translate(x + 15, y + 14);
-  ctx.shadowColor = "rgba(255,197,49,.75)"; ctx.shadowBlur = 15;
-  circle(0, 0, 15, "#f2bd35", "#96601d");
-  circle(-4, -5, 5, "#fff1a1");
-  ctx.shadowColor = "transparent"; ctx.strokeStyle = "rgba(132,79,20,.42)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.stroke();
+  const cx = x + 15, cy = y + 14;
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+  ctx.fillStyle = "#f3f3f3"; ctx.fill();
+  ctx.strokeStyle = "#252525"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5; ctx.stroke();
   ctx.restore();
 }
 function drawSea() {
