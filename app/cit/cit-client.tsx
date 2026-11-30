@@ -124,6 +124,7 @@ export default function CitClient({ testMode = false, practice = false, dual = f
   const starting = useRef(false);
   const finishing = useRef(false);
   const examinerPhaseStartedAt = useRef(0);
+  const examinerWaitUntil = useRef(0);
   const lastQuestionCue = useRef<{ block: number; ms: number } | null>(null);
   const [error, setError] = useState("");
   const active = trials[index];
@@ -222,15 +223,17 @@ export default function CitClient({ testMode = false, practice = false, dual = f
       void onsets.catch(report);
       queue(async () => {
         const offset = performance.now();
+        const nextIndex = trialIndex + 1;
+        const withinBlock = trials[nextIndex]?.block === trial.block;
+        const transitionMs = cueMs + QUESTION_INTERVAL_MS - (withinBlock ? EXAMINER_PREP_MS : 0);
         examinerPhaseStartedAt.current = offset;
+        examinerWaitUntil.current = performance.timeOrigin + transitionMs;
         flushSync(() => { setStage("intertrial"); setMessage(""); });
         // Keep the existing exporter's end-of-stimulus marker; no answer was solicited.
         const offsetMark = onsets.then(() => mark(prefix + "_response_prompt_onset", {
           ...ids, detail: "browser_prompt_ms=" + offset.toFixed(3) + "; phase=stimulus_offset; response_mode=none",
         }));
         void offsetMark.catch(report);
-        const nextIndex = trialIndex + 1;
-        const withinBlock = trials[nextIndex]?.block === trial.block;
         queue(async () => {
           if (withinBlock) {
             setIndex(nextIndex);
@@ -252,7 +255,7 @@ export default function CitClient({ testMode = false, practice = false, dual = f
               await nextTrial(nextIndex);
             }
           }
-        }, cueMs + QUESTION_INTERVAL_MS - (withinBlock ? EXAMINER_PREP_MS : 0) - performance.now());
+        }, transitionMs - performance.now());
       }, cueMs + QUESTION_DISPLAY_MS - performance.now());
       roundCue(CIT_QUESTION);
     };
@@ -333,7 +336,9 @@ export default function CitClient({ testMode = false, practice = false, dual = f
     host.postMessage({ channel: "cit-participant", phase: "exam", stage, practice, index, total: trials.length,
       block: active?.block, candidate: stage === "question" ? { id: active?.id, label: active?.label, asset: active?.asset } : null,
       question: stage === "question" ? CIT_QUESTION : "", message, error, restReady, connected: !!bridge?.pupil_connected,
-      phaseStartedAt: performance.timeOrigin + examinerPhaseStartedAt.current }, location.origin);
+      phaseStartedAt: performance.timeOrigin + examinerPhaseStartedAt.current,
+      hasNextInRound: trials[index + 1]?.block === active?.block,
+      waitUntil: stage === "intertrial" ? examinerWaitUntil.current : null }, location.origin);
     const receive = (event: MessageEvent) => {
       if (event.origin !== location.origin || event.source !== host || event.data?.channel !== "cit-examiner") return;
       const command = event.data.command;

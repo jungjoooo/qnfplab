@@ -93,17 +93,28 @@ function render() {
     if (v.stage === "complete") button("저장 후 항해로 돌아가기", () => command("finish"));
   } else $("status").textContent = "참가자 보물찾기 진행 중";
   cancelAnimationFrame(frame);
-  const phase = v.phase === "exam" ? ({fixation:[0,25,2500,"스페이스바 준비"],question:[25,50,5000,"스페이스바 누르고 유지"],intertrial:[75,25,2500,"스페이스바 놓기"]})[v.stage] : null;
+  const phase = v.phase === "exam" ? ({fixation:["스페이스바 준비",2500,0],question:["스페이스바 누르고 유지",5000,2500],intertrial:[v.hasNextInRound === false ? "회차 종료 안내 대기" : "다음 시행 대기",v.hasNextInRound === false ? 15000 : 12500,7500]})[v.stage] : null;
   $("timing").hidden = !phase;
+  $("release-tip").hidden = true;
   if (phase) {
-    const [from, span, duration, label] = phase;
+    const [label, duration, start] = phase;
+    const waiting = v.stage === "intertrial";
+    const finalInRound = v.hasNextInRound === false;
+    const gap = finalInRound ? 15000 : 12500;
+    const total = 7500 + gap;
+    const prepEdge = 2500 / total * 100, holdEdge = 7500 / total * 100;
+    const deadline = waiting && Number.isFinite(v.waitUntil) ? v.waitUntil : v.phaseStartedAt + duration;
+    $("ruler").style.background = "linear-gradient(to right,#bac9d5 "+prepEdge+"%,#28649a "+prepEdge+"% "+holdEdge+"%,#d7e1e9 "+holdEdge+"%)";
+    $("segments").style.gridTemplateColumns = "2.5fr 5fr " + gap / 1000 + "fr";
+    $("wait-segment").textContent = finalInRound ? "종료 안내 대기 15초" : "다음 시행 대기 12.5초";
     $("cue").textContent = label;
     const animate = () => {
-      const elapsed = Math.max(0,Math.min(duration,performance.timeOrigin + performance.now() - v.phaseStartedAt));
-      $("arrow").style.left = from + span*elapsed/duration + "%";
-      $("seconds").textContent = (Math.ceil((duration-elapsed)/100)/10).toFixed(1)+"초";
-      if (elapsed < duration) frame = requestAnimationFrame(animate);
-      else if (v.stage === "intertrial") { $("cue").textContent = "다음 시행 대기"; $("seconds").textContent = ""; }
+      const now = performance.timeOrigin + performance.now();
+      const remaining = Math.max(0, Math.min(duration, deadline - now));
+      $("release-tip").hidden = !waiting || now >= v.phaseStartedAt + 2500;
+      $("arrow").style.left = (start + duration - remaining) / total * 100 + "%";
+      $("seconds").textContent = (Math.ceil(remaining / 100) / 10).toFixed(1) + "초";
+      if (remaining > 0) frame = requestAnimationFrame(animate);
     };
     animate();
   }
