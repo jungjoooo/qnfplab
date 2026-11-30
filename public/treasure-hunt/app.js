@@ -737,8 +737,10 @@ function updateScreen() {
   else if (state.phase === "debrief") setActions('<button data-examiner-command id="new-session" class="pixel-button" type="button">처음으로</button>');
   else setActions("");
   if (dual) for (const control of ui.actions.querySelectorAll("[data-examiner-command]")) control.hidden = true;
-  ui.message.textContent = state.notification;
+  const keyboardAdvance = ["story", "caveIntro", "caveExitStory", "deckIntro"].includes(state.phase);
+  ui.message.textContent = state.notification + (keyboardAdvance ? " · Enter로 계속" : "");
   bindActions(); draw();
+  if (keyboardAdvance) canvas.focus({ preventScroll: true });
   sendExaminer({ phase: state.phase, citFinished: Boolean(state.citFinished), allocationReady: Boolean(state.allocation?.ready && state.allocation?.intake_schema === 2 && state.allocation?.total_participants === 40 && state.allocation?.counts?.gem === 20 && state.allocation?.counts?.coins === 20) });
   if (state.phase === "intake" && studyMode && !state.allocation && !allocationLoadStarted) void loadAllocationStatus();
 }
@@ -934,11 +936,34 @@ function resetGame() {
   player.x = 130; player.y = 425; activeCrewBubble = null; nextCrewBubbleAt = 0; crewTurn = 0; crewLineTurn = 0; updateStorageStatus(); if (!citReturned && !practiceReturned) record("session_created", "새 게임 세션 생성"); setMessage(state.notification); updateScreen(); renderEventLog();
 }
 
-window.addEventListener("keydown", (event) => {
+const enterAdvance = {
+  story: "#story-next",
+  caveIntro: "#start-cave-explore",
+  caveExitStory: "#resume-cave-exit",
+  deckIntro: "#start-deck-loading",
+};
+function handleGameKeydown(event) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  const active = document.activeElement;
+  if (active?.closest("input, select, textarea, [contenteditable]")) return;
   const directions = { ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down", ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right" };
-  if (directions[event.key]) { event.preventDefault(); pressedKeys.add(directions[event.key]); }
-  if ((event.key === " " || event.key === "Enter") && !event.repeat && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") { event.preventDefault(); interact(); }
-});
+  const moving = ["shoreToCave", "cave", "shoreToShip", "deck"].includes(state?.phase);
+  if (moving && directions[event.key]) { event.preventDefault(); pressedKeys.add(directions[event.key]); return; }
+  if (event.key !== " " && event.key !== "Enter") return;
+  if (event.repeat) { event.preventDefault(); return; }
+  // Let focused controls keep their native keyboard behavior.
+  if (active?.closest("button, a, summary")) return;
+  const next = event.key === "Enter" && enterAdvance[state?.phase];
+  if (next) {
+    const control = document.querySelector(next);
+    if (control && !control.disabled && !control.hidden) { event.preventDefault(); control.click(); }
+  } else if (moving) {
+    event.preventDefault();
+    interact();
+  }
+}
+window.addEventListener("keydown", handleGameKeydown);
+window.addEventListener("blur", () => pressedKeys.clear());
 window.addEventListener("keyup", (event) => { const directions = { ArrowUp: "up", w: "up", W: "up", ArrowDown: "down", s: "down", S: "down", ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right" }; if (directions[event.key]) pressedKeys.delete(directions[event.key]); });
 canvas.addEventListener("click", () => canvas.focus());
 document.querySelectorAll("[data-move]").forEach((button) => button.addEventListener("click", () => move(button.dataset.move)));
