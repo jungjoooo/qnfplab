@@ -127,7 +127,7 @@ function updateHud() {
   const target = selectedGem();
   const labels = {
     intake: [state.testMode ? "시연 집단 선택" : "실험 시작 준비", "준비"], story: ["항해 이야기", `${state.storyPage + 1} / 3`], caveIntro: ["동굴 탐색", "2 / 4"], caveExitStory: ["보물 회수", "2 / 4"], deckIntro: ["선박 적재", "4 / 4"],
-    shoreToCave: ["동굴 입구로 이동", "1 / 4"], cave: [state.carrying ? "해안으로 돌아가기" : (state.condition === "gem" ? `${target.label} 획득` : "황금 동전 획득"), "2 / 4"],
+    shoreToCave: ["동굴 입구로 이동", "1 / 4"], cave: [state.carrying ? "해안으로 돌아가기" : (state.condition === "gem" ? `${target.label} 획득` : "백금 동전 획득"), "2 / 4"],
     shoreToShip: ["보물선으로 이동", "3 / 4"], deck: [state.carrying ? "화물함에 적재" : "적재 완료" , "4 / 4"],
     handoff: ["왕실 검사관 안내", "검사 준비"],
     practiceComplete: [state.citFinished ? "본검사 완료" : "예비검사 완료", "완료"], debrief: ["디브리핑", "완료"],
@@ -229,7 +229,7 @@ function drawCaveScene() {
   text("보석 동굴", 480, 62, 22, "#f8edcf", "center");
   if (!state.carrying) {
     drawPedestal(478, 345);
-    if (state.condition === "gem") { drawGem(463, 270, selectedGem(), selectedGem().label); } else { drawCoins(465, 285); text("황금 동전 한 닢", 480, 342, 11, "#f8edcf", "center"); }
+    if (state.condition === "gem") { drawGem(463, 270, selectedGem(), selectedGem().label); } else { drawCoins(465, 285); text("백금 동전 한 닢", 480, 342, 11, "#f8edcf", "center"); }
     drawArrow({ x: 480, y: 266 });
   } else drawPortal(118, 376, "해안가");
   drawPlayer();
@@ -281,7 +281,7 @@ function drawStory() {
     ["긴 항해 끝에 보물선의 보물함은 텅 비었습니다.", "선원들은 이번 항해의 성과에 조용히 기대를 걸고 있습니다."],
     state.condition === "gem"
       ? [`비밀 지도는 해안 동굴 깊은 곳의 ${objectForm(target.label)} 가리킵니다.`, "그 보석을 찾아 보물선의 화물함에 안전하게 실으세요."]
-      : ["비밀 지도는 해안 동굴 깊은 곳의 황금 동전 한 닢을 가리킵니다.", "그 동전을 찾아 보물선의 보물함에 안전하게 실으세요."],
+      : ["비밀 지도는 해안 동굴 깊은 곳의 백금 동전 한 닢을 가리킵니다.", "그 동전을 찾아 보물선의 보물함에 안전하게 실으세요."],
     ["해안에 닿았습니다. 동굴과 보물선 사이를 오가며 임무를 완수하세요.", "이동: 화살표 / WASD · 포탈·물체 앞에서 SPACE"],
   ];
   if (state.storyPage === 1) {
@@ -317,7 +317,7 @@ function drawHighlightedStory(target) {
   } else {
     drawEmphasisLine([
       { value: "비밀 지도는 해안 동굴 깊은 곳의 ", color: "#1d4661" },
-      { value: "황금 동전", color: "#333333", strong: true },
+      { value: "백금 동전", color: "#333333", strong: true },
       { value: " 한 닢을 가리킵니다.", color: "#1d4661" },
     ], 414, 14);
   }
@@ -328,8 +328,8 @@ function drawDialogue(title, line1, line2) {
 }
 function drawCaveNarrative(phase) {
   drawCaveScene();
-  if (phase === "caveIntro") drawDialogue("동굴 입구", "파도 소리는 멀어지고, 차가운 물방울 소리만 동굴 안에 울립니다.", state.condition === "gem" ? "희미한 빛이 제단 위의 보석을 비추고 있습니다." : "희미한 빛이 제단 위의 황금 동전 하나를 비추고 있습니다.");
-  else drawDialogue("보물 회수", state.condition === "gem" ? "손안의 보석은 묵직하고 차갑습니다." : "손안의 황금 동전은 따뜻하게 빛납니다.", "기다리고 있을 선원들에게 돌아가기 위해 해안가 포탈을 찾으세요.");
+  if (phase === "caveIntro") drawDialogue("동굴 입구", "파도 소리는 멀어지고, 차가운 물방울 소리만 동굴 안에 울립니다.", state.condition === "gem" ? "희미한 빛이 제단 위의 보석을 비추고 있습니다." : "희미한 빛이 제단 위의 백금 동전 하나를 비추고 있습니다.");
+  else drawDialogue("보물 회수", state.condition === "gem" ? "손안의 보석은 묵직하고 차갑습니다." : "손안의 백금 동전은 따뜻하게 빛납니다.", "기다리고 있을 선원들에게 돌아가기 위해 해안가 포탈을 찾으세요.");
 }
 function drawDeckNarrative() {
   drawDeck(); drawDialogue("보물선 갑판", "선원들이 난간 너머로 당신을 발견하고, 배 위가 잠시 술렁입니다.", "오른쪽 보물함에 가져온 보물을 넣으세요.");
@@ -555,7 +555,7 @@ function drawCaveScene() {
   if (!state.carrying) {
     drawPedestal(478, 345);
     if (state.condition === "gem") drawGem(463, 270, selectedGem(), selectedGem().label);
-    else { drawCoins(465, 285); text("황금 동전 한 닢", 480, 343, 12, "#edf9ff", "center"); }
+    else { drawCoins(465, 285); text("백금 동전 한 닢", 480, 343, 12, "#edf9ff", "center"); }
     drawArrow({ x: 480, y: 266 });
   } else drawPortal(118, 376, "해안가");
   drawPlayer();
@@ -838,11 +838,11 @@ function enterDeck() {
 function startDeckLoading() { state.phase = "deck"; setMessage("오른쪽 보물함 앞에서 SPACE를 누르세요."); updateScreen(); canvas.focus(); }
 function pickupTreasure() {
   state.carrying = state.condition === "gem" ? "gem" : "coins";
-  record(state.condition === "gem" ? "gem_pickup" : "coin_pickup", state.condition === "gem" ? `${selectedGem().label} 획득` : "황금 동전 획득");
+  record(state.condition === "gem" ? "gem_pickup" : "coin_pickup", state.condition === "gem" ? `${selectedGem().label} 획득` : "백금 동전 획득");
   state.phase = "caveExitStory"; setMessage("보물을 손에 넣었습니다."); updateScreen();
 }
 function depositTreasure() {
-  const detail = state.condition === "gem" ? `${selectedGem().label} → 보물함` : "황금 동전 한 닢 → 보물함";
+  const detail = state.condition === "gem" ? `${selectedGem().label} → 보물함` : "백금 동전 한 닢 → 보물함";
   record(state.condition === "gem" ? "gem_deposited" : "coins_deposited", detail, { assigned_chest: "treasure_chest" });
   state.carrying = null; state.phase = "handoff";
   if (!state.testMode) { createCitSchedule(); record("exam_handoff_onset", "게임 완료 · 동공 및 폴리그래프 검사 준비", { cit_trial_count: state.citSchedule.length }); }

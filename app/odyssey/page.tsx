@@ -11,7 +11,7 @@ export default async function OdysseyPage({ searchParams }: OdysseyPageProps) {
   const testMode = params.test === "1";
   if (params.dual !== "1" && !params.session && !params.practice && !params.cit && !params.participant && !condition && !testMode) redirect("/cit-examiner/index.html");
   const iframeQuery = new URLSearchParams(testMode ? { test: "1" } : { study: "1" });
-  iframeQuery.set("v", "dual-no-response-3");
+  iframeQuery.set("v", "dual-no-response-4");
   if (params.dual === "1") iframeQuery.set("dual", "1");
   if (params.intake === "final") iframeQuery.set("intake", "final");
   if (condition) iframeQuery.set("condition", condition);
