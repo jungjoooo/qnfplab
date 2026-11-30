@@ -244,3 +244,5 @@ select { border: 1px solid #b7d0dd; border-radius: 9px; padding: 7px 9px; backgr
 /* Visual comparison only; the study route ignores the preview flag. */
 html.demo-monochrome { filter: grayscale(1); }
  h2, strong, b { font-weight: 600; }
+
+.cit-dual [hidden] { display: none !important; }

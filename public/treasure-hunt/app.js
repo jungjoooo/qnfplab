@@ -30,7 +30,15 @@ ctx.imageSmoothingEnabled = true;
 const routeParams = new URLSearchParams(window.location.search);
 const citTestMode = routeParams.get("test") === "1";
 const studyMode = !citTestMode && routeParams.get("study") === "1";
-const finalIntake = studyMode && routeParams.get("intake") === "final";
+const dual = routeParams.get("dual") === "1";
+const finalIntake = studyMode && (dual || routeParams.get("intake") === "final");
+const host = dual && window.top !== window ? window.top.opener : null;
+function sendExaminer(payload) { host?.postMessage({ channel: "cit-participant", ...payload }, location.origin); }
+function goToExam(path) {
+  const url = new URL(path, location.origin);
+  if (dual) url.searchParams.set("dual", "1");
+  window.top.location.href = url.pathname + url.search;
+}
 const requestedCode = /^\d{1,4}$/.test(routeParams.get("participant") || "") ? routeParams.get("participant") : "";
 if (!studyMode && routeParams.get("palette") === "mono") {
   document.documentElement.classList.add("demo-monochrome");
@@ -122,7 +130,7 @@ function updateHud() {
     shoreToCave: ["동굴 입구로 이동", "1 / 4"], cave: [state.carrying ? "해안으로 돌아가기" : (state.condition === "gem" ? `${target.label} 획득` : "황금 동전 획득"), "2 / 4"],
     shoreToShip: ["보물선으로 이동", "3 / 4"], deck: [state.carrying ? "화물함에 적재" : "적재 완료" , "4 / 4"],
     handoff: ["왕실 검사관 안내", "검사 준비"],
-    practiceComplete: ["답변 연습 완료", "완료"], debrief: ["디브리핑", "완료"],
+    practiceComplete: ["예비검사 완료", "완료"], debrief: ["디브리핑", "완료"],
   };
   const [title, progress] = labels[state.phase] || labels.intake;
   ui.questTitle.textContent = title;
@@ -346,7 +354,7 @@ function drawHandoff() {
     text("왕실의 보석이 동굴에서 분실됐습니다.", 582, 232, 14, "#27455c", "center");
     text("항구 검사관이 보물선의 화물을 확인하기 시작합니다.", 582, 264, 13, "#47677c", "center");
     text(state.condition === "gem" ? "보석 집단(거짓) 시연을 완료했습니다." : "금화 집단(진실) 시연을 완료했습니다.", 582, 317, 13, "#47677c", "center");
-    text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 582, 353, 12, "#557083", "center");
+    if (state.testMode) text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 582, 353, 12, "#557083", "center");
     text("처음부터를 눌러 다른 집단도 시연할 수 있습니다.", 582, 392, 11, "#557083", "center");
     return;
   }
@@ -638,17 +646,17 @@ function drawHandoff() {
   text("검사에서 왕실의 보석을 가져간 사실이 확인되면",655,310,12,"#734734","center");
   text("현재 보물함은 왕실 국고로 귀속됩니다.",655,338,13,"#734734","center");
   text("안내를 읽은 뒤 검사 연습을 시작하세요.",655,408,12,"#52718a","center");
-  text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.",655,483,11,"#678299","center");
+  if (state.testMode) text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.",655,483,11,"#678299","center");
 }
 function drawPracticeComplete() {
   const background = ctx.createLinearGradient(0, 0, 0, 576);
   background.addColorStop(0, "#dbe9ed"); background.addColorStop(1, "#a7c6d0");
   ctx.fillStyle = background; ctx.fillRect(0, 0, 960, 576);
   fillRounded(178, 156, 604, 250, 26, "rgba(255,255,255,.94)", "#bfd6de");
-  text("답변 연습이 끝났습니다.", 480, 220, 27, "#173d59", "center");
+  text("예비검사가 끝났습니다.", 480, 220, 27, "#173d59", "center");
   text("실제 실험에서는 이제 검사 장비를 착용하고 본 검사를 시행합니다.", 480, 276, 14, "#42677d", "center");
   text("본 검사 종료 후 연구자가 ‘항해 종료’를 눌러 절차를 마칩니다.", 480, 310, 14, "#42677d", "center");
-  text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 480, 358, 12, "#6f8897", "center");
+  if (state.testMode) text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 480, 358, 12, "#6f8897", "center");
 }
 function drawDebrief() {
   const background = ctx.createLinearGradient(0, 0, 0, 576);
@@ -715,17 +723,19 @@ function bindActions() {
 }
 function updateScreen() {
   updateHud();
-  if (state.phase === "intake") setActions(intakeMarkup());
+  if (state.phase === "intake") setActions(dual ? "<p>검사자가 시작하기를 기다리고 있습니다.</p>" : intakeMarkup());
   else if (state.phase === "story") setActions(`<button id="story-next" class="pixel-button" type="button">${state.storyPage === 2 ? "해안가로 출발" : "다음"}</button>`);
   else if (state.phase === "caveIntro") setActions('<button id="start-cave-explore" class="pixel-button" type="button">동굴 탐색 시작</button>');
   else if (state.phase === "caveExitStory") setActions('<button id="resume-cave-exit" class="pixel-button" type="button">해안가 포탈 찾기</button>');
   else if (state.phase === "deckIntro") setActions('<button id="start-deck-loading" class="pixel-button" type="button">화물 적재하기</button>');
-  else if (state.phase === "handoff") setActions('<button id="start-practice" class="pixel-button" type="button">검사 연습 시작</button>');
-  else if (state.phase === "practiceComplete") setActions(state.testMode ? (citTestMode && !state.citFinished ? '<button id="go-cit" class="pixel-button" type="button">테스트 본검사로 이동</button>' : '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>') : (state.citFinished ? '<button id="finish-game" class="pixel-button" type="button">항해 종료</button>' : '<button id="go-cit" class="pixel-button" type="button">장비 착용 후 본검사로 이동</button>'));
-  else if (state.phase === "debrief") setActions('<button id="new-session" class="pixel-button" type="button">처음으로</button>');
+  else if (state.phase === "handoff") setActions('<button data-examiner-command id="start-practice" class="pixel-button" type="button">검사 연습 시작</button>');
+  else if (state.phase === "practiceComplete") setActions(state.testMode ? (citTestMode && !state.citFinished ? '<button data-examiner-command id="go-cit" class="pixel-button" type="button">테스트 본검사로 이동</button>' : '<button data-examiner-command id="finish-game" class="pixel-button" type="button">항해 종료</button>') : (state.citFinished ? '<button data-examiner-command id="finish-game" class="pixel-button" type="button">항해 종료</button>' : '<button data-examiner-command id="go-cit" class="pixel-button" type="button">장비 착용 후 본검사로 이동</button>'));
+  else if (state.phase === "debrief") setActions('<button data-examiner-command id="new-session" class="pixel-button" type="button">처음으로</button>');
   else setActions("");
+  if (dual) for (const control of ui.actions.querySelectorAll("[data-examiner-command]")) control.hidden = true;
   ui.message.textContent = state.notification;
   bindActions(); draw();
+  sendExaminer({ phase: state.phase, citFinished: Boolean(state.citFinished), allocationReady: Boolean(state.allocation?.ready && state.allocation?.intake_schema === 2 && state.allocation?.total_participants === 40 && state.allocation?.counts?.gem === 20 && state.allocation?.counts?.coins === 20) });
   if (state.phase === "intake" && studyMode && !state.allocation && !allocationLoadStarted) void loadAllocationStatus();
 }
 function startDemo(condition) {
@@ -734,8 +744,8 @@ function startDemo(condition) {
   state.phase = "story";
   setMessage("게임 안내를 확인한 뒤 게임 시작을 누르세요."); updateScreen();
 }
-async function startStudy() {
-  const participant = {
+async function startStudy(fromExaminer) {
+  const participant = fromExaminer || {
     code: document.querySelector("#participant-code")?.value.trim() || "",
     full_name: document.querySelector("#participant-name")?.value.trim() || "",
     gender: document.querySelector("#participant-gender")?.value || "",
@@ -743,7 +753,7 @@ async function startStudy() {
       birth_date: document.querySelector("#participant-birth-date")?.value || "", phone: document.querySelector("#participant-phone")?.value.trim() || "",
     }),
   };
-  const errorNode = document.querySelector("#intake-error");
+  const errorNode = document.querySelector("#intake-error") ?? { set textContent(error) { sendExaminer({ phase: state.phase, error }); } };
   if (finalIntake && (!/^[1-9]\d?$/.test(participant.code) || Number(participant.code) > 40)) {
     errorNode.textContent = "참가자 번호는 1~40 사이로 입력해 주세요."; return;
   }
@@ -837,7 +847,7 @@ function depositTreasure() {
 function startPractice() {
   if (state.phase !== "handoff") return;
   if (!state.testMode) saveTemporary();
-  window.top.location.href = state.testMode ? "/cit?practice=1&test=1" : "/cit?practice=1";
+  goToExam(state.testMode ? "/cit?practice=1&test=1" : "/cit?practice=1");
 }
 function createCitSchedule() {
   if (state.citSchedule.length) return;
@@ -845,19 +855,19 @@ function createCitSchedule() {
     const round = blockIndex + 1;
     block.forEach((candidate, index) => {
       const isProbe = state.condition === "gem" && candidate.id === "C";
-      state.citSchedule.push({ session_id: state.id, participant_code: state.participant.code, round, trial_in_round: index + 1, trial_number: state.citSchedule.length + 1, candidate_object: candidate.label, candidate_id: candidate.id, item_type: isProbe ? "probe" : "irrelevant", question_text: CIT_QUESTION, expected_response: "아니요" });
+      state.citSchedule.push({ session_id: state.id, participant_code: state.participant.code, round, trial_in_round: index + 1, trial_number: state.citSchedule.length + 1, candidate_object: candidate.label, candidate_id: candidate.id, item_type: isProbe ? "probe" : "irrelevant", question_text: CIT_QUESTION, expected_response: "" });
     });
   });
   saveTemporary();
 }
 function finishGame() { if (!state.testMode) record("game_record_complete", "게임 단계 기록 완료"); state.phase = "debrief"; setMessage("게임과 검사에 관한 안내를 확인해 주세요."); updateScreen(); }
 function startCitExam() {
-  if (citTestMode) { window.top.location.href = "/cit?test=1"; return; }
+  if (citTestMode) { goToExam("/cit?test=1"); return; }
   createCitSchedule();
   record("cit_handoff_onset", "연습 완료 · 본검사 화면으로 이동", { cit_trial_count: state.citSchedule.length });
   saveTemporary();
   const query = new URLSearchParams({ session: state.id, condition: state.condition, return: "/odyssey" });
-  window.top.location.href = `/cit?${query.toString()}`;
+  goToExam(`/cit?${query.toString()}`);
 }
 
 function interact() {
@@ -930,6 +940,31 @@ canvas.addEventListener("click", () => canvas.focus());
 document.querySelectorAll("[data-move]").forEach((button) => button.addEventListener("click", () => move(button.dataset.move)));
 document.querySelector("#touch-action").addEventListener("click", interact);
 document.querySelector("#restart-button").addEventListener("click", resetGame);
+if (dual) {
+  document.documentElement.classList.add("cit-dual");
+  for (const selector of ["#restart-button","#toggle-events","#download-events","#download-cit",".game-footer","#session-chip","#storage-status"]) {
+    const el = document.querySelector(selector);
+    if (el) el.hidden = true;
+  }
+  let starting = false;
+  window.addEventListener("message", async (event) => {
+    if (event.origin !== location.origin || event.source !== host || event.data?.channel !== "cit-examiner" || !state) return;
+    const { command, profile, condition } = event.data;
+    if (command === "launch" && state.phase === "intake" && !starting) {
+      if (citTestMode && ["gem","coins"].includes(condition)) startDemo(condition);
+      else if (studyMode && profile && state.allocation?.ready && state.allocation?.intake_schema === 2 && state.allocation?.total_participants === 40 && state.allocation?.counts?.gem === 20 && state.allocation?.counts?.coins === 20) {
+        starting = true;
+        try {
+          const fields = Object.fromEntries(["code","full_name","age_at_experiment","gender"].map(key => [key, String(profile[key] ?? "").trim()]));
+          await startStudy(fields);
+        } finally { starting = false; }
+      }
+    }
+    if (command === "practice" && state.phase === "handoff") startPractice();
+    if (command === "main" && state.phase === "practiceComplete" && !state.citFinished) startCitExam();
+    if (command === "debrief" && state.phase === "practiceComplete" && state.citFinished) finishGame();
+  });
+}
 ui.condition.addEventListener("change", resetGame); ui.gem.addEventListener("change", resetGame);
 document.querySelector("#toggle-events").addEventListener("click", () => ui.eventLog.classList.toggle("is-hidden"));
 document.querySelector("#download-events").addEventListener("click", downloadEvents); document.querySelector("#download-cit").addEventListener("click", downloadCit);

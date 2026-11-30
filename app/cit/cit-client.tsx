@@ -6,7 +6,7 @@ import { CIT_QUESTION, orderedCitBlocks } from "../../public/cit-stimuli/session
 
 type Candidate = { id: string; label: string; asset: string };
 type Trial = Candidate & { block: number; number: number };
-type Stage = "ready" | "baseline" | "fixation" | "stimulus" | "question" | "response" | "intertrial" | "rest" | "complete";
+type Stage = "ready" | "baseline" | "intro" | "outro" | "fixation" | "question" | "intertrial" | "rest" | "complete";
 
 const CANDIDATES: Candidate[] = [
   { id: "A", label: "정삼각형", asset: "/cit-stimuli/A_upright_triangles.svg" },
@@ -26,9 +26,10 @@ const GAME_STATE_KEY = "ophtheon-cit-game-temporary";
 const QUESTION_INTERVAL_MS = 20_000;
 const QUESTION_DISPLAY_MS = 5_000;
 const EXAMINER_PREP_MS = 2_500;
-const STIMULUS_LEAD_MS = 900;
-const FIXATION_MS = EXAMINER_PREP_MS - STIMULUS_LEAD_MS;
-const RESPONSE_HOLD_MS = 2_500;
+const EXAMINER_RELEASE_MS = 2_500;
+const ROUND_CUE_MS = 5_000;
+const ROUND_INTRO = "검사가 곧 시작됩니다. 정면을 응시하고 움직이지 마세요.";
+const ROUND_OUTRO = "검사가 곧 종료됩니다. 자세를 유지해 주세요.";
 const BRIDGE = "http://127.0.0.1:8765";
 
 function schedule(practice: boolean) {
@@ -60,7 +61,7 @@ function QuestionView({ candidate, showQuestion, miniature = false }: { candidat
 function ExaminerTimingBar({ phase, startedAt }: { phase: "ready" | "hold" | "release"; startedAt: number }) {
   const active = phase === "hold";
   const released = phase === "release";
-  const duration = active ? QUESTION_DISPLAY_MS : released ? RESPONSE_HOLD_MS : EXAMINER_PREP_MS;
+  const duration = active ? QUESTION_DISPLAY_MS : released ? EXAMINER_RELEASE_MS : EXAMINER_PREP_MS;
   const from = active ? 25 : released ? 75 : 0;
   const span = active ? 50 : 25;
   const arrowRef = useRef<HTMLSpanElement>(null);
@@ -107,9 +108,8 @@ async function preloadStimuli(candidates: Candidate[]) {
   })));
 }
 
-export default function CitClient({ testMode = false, practice = false }: { testMode?: boolean; practice?: boolean } = {}) {
+export default function CitClient({ testMode = false, practice = false, dual = false }: { testMode?: boolean; practice?: boolean; dual?: boolean } = {}) {
   const examName = practice ? "예비검사" : "본검사";
-  const practiceAnswers = useRef<{ iso_time: string; trial_number: number; candidate_id: string; answer: "yes" | "no" }[]>([]);
   const [stage, setStage] = useState<Stage>("ready");
   const [bridge, setBridge] = useState<{ pupil_connected: boolean; message?: string } | null>(null);
   const [message, setMessage] = useState(practice ? "연구자 안내에 따라 예비검사를 시작합니다." : "연구자가 장비 연결을 확인한 뒤 검사를 시작합니다.");
@@ -121,6 +121,8 @@ export default function CitClient({ testMode = false, practice = false }: { test
   const [resuming, setResuming] = useState(false);
   const [restEnded, setRestEnded] = useState(false);
   const transitionLock = useRef(false);
+  const starting = useRef(false);
+  const finishing = useRef(false);
   const examinerPhaseStartedAt = useRef(0);
   const lastQuestionCue = useRef<{ block: number; ms: number } | null>(null);
   const [error, setError] = useState("");
@@ -199,6 +201,12 @@ export default function CitClient({ testMode = false, practice = false }: { test
     const report = (caught: unknown) => setError(caught instanceof Error ? caught.message : "시행 기록을 저장하지 못했습니다.");
     const queue = (run: () => Promise<void>, delayMs: number) =>
       window.setTimeout(() => { void run().catch(report); }, Math.ceil(Math.max(0, delayMs)));
+    const roundCue = (text: string) => {
+      if ("speechSynthesis" in window) {
+        const speech = new SpeechSynthesisUtterance(text);
+        speech.lang = "ko-KR"; speech.rate = 0.88; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech);
+      }
+    };
     const showQuestion = async () => {
       const cueMs = performance.now();
       if (targetMs !== null && cueMs < targetMs) {
@@ -208,28 +216,62 @@ export default function CitClient({ testMode = false, practice = false }: { test
       lastQuestionCue.current = { block: trial.block, ms: cueMs };
       examinerPhaseStartedAt.current = cueMs;
       flushSync(() => { setStage("question"); setMessage(""); });
+      const detail = 'browser_cue_ms=' + cueMs.toFixed(3) + '; target_ms=' + (targetMs?.toFixed(3) ?? "");
+      const onsets = mark(prefix + "_stimulus_onset", { ...ids, detail })
+        .then(() => mark(prefix + "_question_onset", { ...ids, text: CIT_QUESTION, detail }));
+      void onsets.catch(report);
       queue(async () => {
-        examinerPhaseStartedAt.current = performance.now();
-        flushSync(() => setStage("response"));
-        await mark(prefix + "_response_prompt_onset", { ...ids, detail: "browser_prompt_ms=" + performance.now().toFixed(3) });
-      }, QUESTION_DISPLAY_MS);
-      const detail = `browser_cue_ms=${cueMs.toFixed(3)}; target_ms=${targetMs?.toFixed(3) ?? ""}`;
-      void mark(prefix + "_question_onset", { ...ids, text: CIT_QUESTION, detail }).catch(report);
-      if ("speechSynthesis" in window) {
-        const speech = new SpeechSynthesisUtterance(CIT_QUESTION);
-        speech.lang = "ko-KR"; speech.rate = 0.88; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech);
-      }
+        const offset = performance.now();
+        examinerPhaseStartedAt.current = offset;
+        flushSync(() => { setStage("intertrial"); setMessage(""); });
+        // Keep the existing exporter's end-of-stimulus marker; no answer was solicited.
+        const offsetMark = onsets.then(() => mark(prefix + "_response_prompt_onset", {
+          ...ids, detail: "browser_prompt_ms=" + offset.toFixed(3) + "; phase=stimulus_offset; response_mode=none",
+        }));
+        void offsetMark.catch(report);
+        const nextIndex = trialIndex + 1;
+        const withinBlock = trials[nextIndex]?.block === trial.block;
+        queue(async () => {
+          if (withinBlock) {
+            setIndex(nextIndex);
+            await nextTrial(nextIndex);
+          } else {
+            await offsetMark;
+            flushSync(() => { setStage("outro"); setMessage(ROUND_OUTRO); });
+            roundCue(ROUND_OUTRO);
+            await mark("cit_b" + String(trial.block).padStart(2, "0") + "_outro_onset", {block_id: trial.block, trial_id: "", candidate_id: "", candidate_object: "", text: ROUND_OUTRO});
+            await new Promise<void>(resolve => window.setTimeout(resolve, ROUND_CUE_MS));
+            if (nextIndex < trials.length) {
+              setRestReady(false);
+              setRestEnded(false);
+              setStage("rest");
+              setMessage("잠시 쉬어 주세요. 연구자의 안내에 따라 검사를 이어갑니다.");
+              await restMark("onset");
+              setRestReady(true);
+            } else {
+              await nextTrial(nextIndex);
+            }
+          }
+        }, cueMs + QUESTION_INTERVAL_MS - (withinBlock ? EXAMINER_PREP_MS : 0) - performance.now());
+      }, cueMs + QUESTION_DISPLAY_MS - performance.now());
+      roundCue(CIT_QUESTION);
     };
-    examinerPhaseStartedAt.current = performance.now();
-    setStage("fixation"); setMessage("중앙 십자를 바라봐 주세요.");
-    await mark(`${prefix}_fixation_onset`, ids);
-    queue(async () => {
-      setStage("stimulus"); setMessage("사물을 주의 깊게 봐 주세요.");
-      await mark(`${prefix}_stimulus_onset`, ids);
-      queue(showQuestion, Math.max(STIMULUS_LEAD_MS, (targetMs ?? 0) - performance.now()));
-    }, FIXATION_MS);
+    const prep = async () => {
+      examinerPhaseStartedAt.current = performance.now();
+      setStage("fixation"); setMessage("");
+      queue(showQuestion, targetMs === null ? EXAMINER_PREP_MS : targetMs - performance.now());
+      void mark(prefix + "_fixation_onset", ids).catch(report);
+    };
+    if (targetMs !== null) { await prep(); return; }
+    flushSync(() => { setStage("intro"); setMessage(ROUND_INTRO); });
+    roundCue(ROUND_INTRO);
+    queue(prep, ROUND_CUE_MS);
+    void mark("cit_b" + String(trial.block).padStart(2, "0") + "_intro_onset",
+      {block_id: trial.block, trial_id: "", candidate_id: "", candidate_object: "", text: ROUND_INTRO}).catch(report);
   };
   const start = async () => {
+    if (starting.current) return;
+    starting.current = true;
     try {
       if (!testMode && !practice && !bridge?.pupil_connected) throw new Error("Pupil Capture 연결을 먼저 확인해 주세요.");
       setError("");
@@ -238,7 +280,7 @@ export default function CitClient({ testMode = false, practice = false }: { test
       setStage("baseline"); setMessage("회색 화면을 편안히 바라봐 주세요.");
       await mark("baseline_gray_onset", { event_type: "baseline" });
       window.setTimeout(async () => { await mark("baseline_gray_offset", { event_type: "baseline" }); await nextTrial(); }, 10000);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "검사를 시작할 수 없습니다."); }
+    } catch (caught) { starting.current = false; setError(caught instanceof Error ? caught.message : "검사를 시작할 수 없습니다."); }
   };
   const restMark = (edge: "onset" | "offset") =>
     mark(`cit_b${String(active.block).padStart(2, "0")}_rest_${edge}`, {
@@ -267,84 +309,58 @@ export default function CitClient({ testMode = false, practice = false }: { test
     }
   };
 
-  const answer = async (answer: "yes" | "no") => {
-    if (stage !== "response" || transitionLock.current) return;
-    transitionLock.current = true;
-    try {
-      await mark(`cit_b${String(active.block).padStart(2, "0")}_t${String(active.number).padStart(2, "0")}_${active.id}_response_onset`, { participant_answer: answer });
-      if (practice && !testMode) practiceAnswers.current.push({ iso_time: new Date().toISOString(), trial_number: active.number, candidate_id: active.id, answer });
-      const nextIndex = index + 1;
-      setStage("intertrial"); setMessage("답변이 저장되었습니다. 다음 시행을 준비합니다.");
-      window.setTimeout(() => {
-        void (async () => {
-          try {
-            await mark(`cit_b${String(active.block).padStart(2, "0")}_t${String(active.number).padStart(2, "0")}_${active.id}_response_offset`, { participant_answer: answer });
-            if (nextIndex < trials.length && trials[nextIndex].block !== active.block) {
-              setRestReady(false);
-              setRestEnded(false);
-              setStage("rest");
-              setMessage("잠시 쉬어 주세요. 연구자의 안내에 따라 검사를 이어갑니다.");
-              await restMark("onset");
-              setRestReady(true);
-              return;
-            }
-            if (nextIndex < trials.length) {
-              const cue = lastQuestionCue.current;
-              const nextFixationMs = (cue?.ms ?? performance.now()) + QUESTION_INTERVAL_MS - FIXATION_MS - STIMULUS_LEAD_MS;
-              const waitMs = Math.ceil(Math.max(0, nextFixationMs - performance.now()));
-              if (waitMs) await new Promise<void>(resolve => window.setTimeout(resolve, waitMs));
-            }
-            setIndex(nextIndex);
-            await nextTrial(nextIndex);
-          } catch (caught) {
-            setError(caught instanceof Error ? caught.message : "응답 이후 기록을 저장하지 못했습니다.");
-          } finally {
-            transitionLock.current = false;
-          }
-        })();
-      }, RESPONSE_HOLD_MS);
-    } catch (caught) {
-      transitionLock.current = false;
-      setError(caught instanceof Error ? caught.message : "반응을 저장하지 못했습니다.");
-    }
-  };
   const finish = async () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    const back = (url: string) => window.location.href = dual ? url + "&dual=1&intake=final" : url;
     if (practice) {
       try {
-        if (testMode) { window.location.href = "/odyssey?test=1&practice=complete"; return; }
+        if (testMode) { back("/odyssey?test=1&practice=complete"); return; }
         const saved = JSON.parse(sessionStorage.getItem(GAME_STATE_KEY) || "null");
         if (!saved || saved.id !== participant.sessionId) throw new Error("보물찾기 기록을 찾을 수 없습니다. 보물찾기 화면에서 예비검사를 시작해 주세요.");
-        const answers = practiceAnswers.current.map(entry => ({
-          ...entry, local_time: new Date(entry.iso_time).toLocaleString("sv-SE"), session_id: saved.id,
-          participant_code: saved.participant?.code || "", condition: saved.condition, target_gem: saved.targetGem,
-          event: "practice_response", detail: "연습 문항 " + entry.trial_number + " · " + entry.answer,
-        }));
-        const events = (saved.events || []).filter((event: {event?: string}) => event.event !== "practice_response");
-        sessionStorage.setItem(GAME_STATE_KEY, JSON.stringify({ ...saved, phase: "practiceComplete", events: [...events, ...answers] }));
-        window.location.href = "/odyssey?practice=complete&session=" + encodeURIComponent(participant.sessionId);
-      } catch (caught) { setError(caught instanceof Error ? caught.message : "예비검사를 마무리하지 못했습니다."); }
+        sessionStorage.setItem(GAME_STATE_KEY, JSON.stringify({ ...saved, phase: "practiceComplete" }));
+        back("/odyssey?practice=complete&session=" + encodeURIComponent(participant.sessionId));
+      } catch (caught) { finishing.current = false; setError(caught instanceof Error ? caught.message : "예비검사를 마무리하지 못했습니다."); }
       return;
     }
-    try { await callBridge("/api/session/finish", {}); window.location.href = testMode ? "/odyssey?test=1&cit=complete" : `/odyssey?cit=complete&session=${encodeURIComponent(participant.sessionId)}`; }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "검사를 마무리하지 못했습니다."); }
+    try { await callBridge("/api/session/finish", {}); back(testMode ? "/odyssey?test=1&cit=complete" : `/odyssey?cit=complete&session=${encodeURIComponent(participant.sessionId)}`); }
+    catch (caught) { finishing.current = false; setError(caught instanceof Error ? caught.message : "검사를 마무리하지 못했습니다."); }
   };
 
+  useEffect(() => {
+    if (!dual || !window.opener) return;
+    const host = window.opener;
+    host.postMessage({ channel: "cit-participant", phase: "exam", stage, practice, index, total: trials.length,
+      block: active?.block, candidate: stage === "question" ? { id: active?.id, label: active?.label, asset: active?.asset } : null,
+      question: stage === "question" ? CIT_QUESTION : "", message, error, restReady, connected: !!bridge?.pupil_connected,
+      phaseStartedAt: performance.timeOrigin + examinerPhaseStartedAt.current }, location.origin);
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== host || event.data?.channel !== "cit-examiner") return;
+      const command = event.data.command;
+      if (command === "start" && stage === "ready") void start();
+      if (command === "check" && stage === "ready") void checkBridge();
+      if (command === "resume" && stage === "rest") void resume();
+      if (command === "finish" && stage === "complete") void finish();
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  });
   const examinerPanel = examinerWindow && !examinerWindow.closed && createPortal(
     <main className="cit-type" style={{ maxWidth: 560, margin: "0 auto", padding: 24, color: "#182636", fontSize: 16 }}>
       <h1 style={{ margin: "0 0 12px", fontSize: 24 }}>CIT 검사자 화면</h1>
       <p role="status">{stage === "rest" ? `${active.block}회차 종료 · 다음 회차 대기 중`
         : stage === "ready" ? examName + " 시작 대기 중" : stage === "complete" ? examName + " 완료"
         : stage === "baseline" ? (practice ? "회색 화면 제시 중" : "회색 베이스라인 기록 중") : `${active.block}회차 · 시행 ${active.number} / ${trials.length}`}</p>
-      {(stage === "fixation" || stage === "stimulus" || stage === "question" || stage === "response" || stage === "intertrial") &&
-        <ExaminerTimingBar startedAt={examinerPhaseStartedAt.current} phase={stage === "fixation" || stage === "stimulus" ? "ready" : stage === "question" ? "hold" : "release"} />}
-      {(stage === "stimulus" || stage === "question") && <div style={{ border: "1px solid #ccd5dd", borderRadius: 8, overflow: "hidden" }}>
+      {(stage === "fixation" || stage === "question" || stage === "intertrial") &&
+        <ExaminerTimingBar startedAt={examinerPhaseStartedAt.current} phase={stage === "fixation" ? "ready" : stage === "question" ? "hold" : "release"} />}
+      {stage === "question" && <div style={{ border: "1px solid #ccd5dd", borderRadius: 8, overflow: "hidden" }}>
         <div style={{ padding: "8px 10px", display: "flex", justifyContent: "space-between" }}>
           <strong>{active.id} · {active.label}</strong>
-          {stage === "question" ? <strong style={{ color: "#185947" }}>질문 시작</strong> : <span>질문 시작 대기</span>}
+          <strong style={{ color: "#185947" }}>질문 시작</strong>
         </div>
         <QuestionView candidate={active} showQuestion={stage === "question"} miniature />
       </div>}
-      {stage === "response" && <p role="status" style={{ fontWeight: 600 }}>질문 제시 종료 · 참가자 응답 대기</p>}
+      {stage === "intertrial" && <p role="status" style={{ fontWeight: 600 }}>질문 제시 종료 · 다음 시행 대기</p>}
       {stage === "rest" && <button type="button" disabled={!restReady || resuming} onClick={() => void resume()}
         style={{ padding: "12px 18px", background: restReady && !resuming ? "#182636" : "#687381", color: "white", border: 0, borderRadius: 8, fontFamily: "inherit", fontSize: "inherit", fontWeight: 600 }}>
         {resuming ? "재개 중…" : `${active.block + 1}회차 시작`}
@@ -357,23 +373,17 @@ export default function CitClient({ testMode = false, practice = false }: { test
   return <section className="flex min-h-[calc(100vh-3rem)] w-full flex-col bg-[#777f84]">
     <div className="flex items-center justify-between bg-[#eef2f3] px-6 py-3 text-sm font-medium text-slate-500 sm:px-10"><span>{testMode ? "테스트 모드 · 실험 기록 저장 안 함" : practice ? "예비검사 · 1회차" : "생리신호 검사 · 연구자 진행"}</span><span className={bridge?.pupil_connected ? "text-emerald-700" : "text-rose-700"}>{testMode ? "장비 없이 시연 중" : practice ? "장비 연결 없이 진행" : bridge?.pupil_connected ? "● Pupil Capture 연결됨" : "● Pupil Capture 확인 필요"}</span></div>
     <div className="flex flex-1 flex-col items-center justify-center border-y-[5px] border-[#2e3b43] p-6 shadow-inner sm:p-10">
-      <div className="mb-6 text-center text-base font-semibold text-white/90">{(stage === "stimulus" || stage === "question" || stage === "response") ? `시행 ${index + 1} / ${trials.length}` : stage === "baseline" ? "회색 베이스라인" : "CIT " + examName}</div>
-      {stage === "ready" && <div className="max-w-lg rounded-3xl bg-white p-8 text-center shadow-lg"><h1 className="text-3xl font-bold text-slate-800">검사 준비</h1><p className="mt-4 leading-7 text-slate-600">{testMode ? "장비 없이 검사 흐름을 확인합니다. 실험 데이터는 저장되지 않습니다." : practice ? "꽃·별 도형 5개로 검사 흐름을 연습합니다." : "연구자가 eye 0·eye 1 연결과 폴리그래프 장비를 확인한 뒤 시작합니다."}</p>{!testMode && !practice && <button onClick={checkBridge} className="mt-6 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700">연결 다시 확인</button>}<button onClick={start} className="ml-3 mt-6 rounded-xl bg-slate-800 px-5 py-3 font-bold text-white">{examName + " 시작"}</button></div>}
-      {(stage === "ready" || (stage === "rest" && !examinerWindow)) && <button type="button" onClick={openExaminer}
+      <div className="mb-6 text-center text-base font-semibold text-white/90">{(stage === "fixation" || stage === "question" || stage === "intertrial") ? `시행 ${index + 1} / ${trials.length}` : stage === "baseline" ? "회색 베이스라인" : "CIT " + examName}</div>
+      {stage === "ready" && !dual && <div className="max-w-lg rounded-3xl bg-white p-8 text-center shadow-lg"><h1 className="text-3xl font-bold text-slate-800">검사 준비</h1><p className="mt-4 leading-7 text-slate-600">{testMode ? "장비 없이 검사 흐름을 확인합니다. 실험 데이터는 저장되지 않습니다." : practice ? "꽃·별 도형 5개로 검사 흐름을 연습합니다." : "연구자가 eye 0·eye 1 연결과 폴리그래프 장비를 확인한 뒤 시작합니다."}</p>{!testMode && !practice && <button onClick={checkBridge} className="mt-6 rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700">연결 다시 확인</button>}<button onClick={start} className="ml-3 mt-6 rounded-xl bg-slate-800 px-5 py-3 font-bold text-white">{examName + " 시작"}</button></div>}
+      {!dual && (stage === "ready" || (stage === "rest" && !examinerWindow)) && <button type="button" onClick={openExaminer}
         className="mt-4 rounded-xl border border-white/80 px-5 py-2 font-semibold text-white">검사자 화면 열기</button>}
       {stage === "baseline" && <div className="grid h-56 w-56 place-items-center text-7xl font-light text-white">+</div>}
       {stage === "fixation" && <div className="grid h-56 w-56 place-items-center text-7xl font-light text-white">+</div>}
       {stage === "intertrial" && <div className="grid h-56 w-56 place-items-center text-7xl font-light text-white">+</div>}
       {stage === "rest" && <div className="grid h-56 w-56 place-items-center text-7xl font-light text-white">+</div>}
-      {(stage === "stimulus" || stage === "question") && active && <QuestionView candidate={active} showQuestion={stage === "question"} />}
-      {stage === "response" && <div role="dialog" aria-modal="true" aria-labelledby="cit-response-title" className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
-        <h2 id="cit-response-title" className="text-xl font-semibold text-slate-800">답변을 선택해 주세요.</h2>
-        <div className="mt-6 flex justify-center gap-4">
-          <button type="button" onClick={() => void answer("yes")} className="rounded-2xl border-2 border-slate-800 bg-white px-10 py-3 font-bold text-slate-800">예</button>
-          <button type="button" onClick={() => void answer("no")} className="rounded-2xl border-2 border-slate-800 bg-slate-800 px-10 py-3 font-bold text-white">아니오</button>
-        </div>
-      </div>}
-      {stage === "complete" && <div className="max-w-xl rounded-3xl bg-white p-8 text-center shadow-lg"><h1 className="text-3xl font-bold text-slate-800">{examName + " 완료"}</h1><p className="mt-4 leading-7 text-slate-600">{testMode ? "테스트를 마쳤습니다. 실험 데이터는 저장하지 않았습니다." : practice ? "항해 화면으로 돌아가 본검사를 준비해 주세요." : "연구자가 기록 저장을 확인한 뒤 항해 화면으로 돌아갑니다."}</p><button onClick={finish} className="mt-6 rounded-xl bg-slate-800 px-6 py-3 font-bold text-white">항해 화면으로 돌아가기</button></div>}
+      {stage === "question" && active && <QuestionView candidate={active} showQuestion />}
+      {stage === "complete" && !dual && <div className="max-w-xl rounded-3xl bg-white p-8 text-center shadow-lg"><h1 className="text-3xl font-bold text-slate-800">{examName + " 완료"}</h1><p className="mt-4 leading-7 text-slate-600">{testMode ? "테스트를 마쳤습니다. 실험 데이터는 저장하지 않았습니다." : practice ? "항해 화면으로 돌아가 본검사를 준비해 주세요." : "연구자가 기록 저장을 확인한 뒤 항해 화면으로 돌아갑니다."}</p><button onClick={finish} className="mt-6 rounded-xl bg-slate-800 px-6 py-3 font-bold text-white">항해 화면으로 돌아가기</button></div>}
+      {dual && stage === "ready" && <p className="text-white">검사자가 시작하기를 기다리고 있습니다.</p>}
       <p className="mt-8 min-h-6 text-center font-medium text-white/85">{message}</p>{error && <p className="mt-3 rounded-lg bg-rose-50 px-4 py-2 text-center font-medium text-rose-700">{error}</p>}
     </div>
     <p className="bg-[#eef2f3] py-3 text-center text-sm text-slate-500">검사 진행 중에는 브라우저를 새로고침하거나 뒤로 가기를 사용하지 마세요.</p>
