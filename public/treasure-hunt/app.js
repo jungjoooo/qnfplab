@@ -130,7 +130,7 @@ function updateHud() {
     shoreToCave: ["동굴 입구로 이동", "1 / 4"], cave: [state.carrying ? "해안으로 돌아가기" : (state.condition === "gem" ? `${target.label} 획득` : "황금 동전 획득"), "2 / 4"],
     shoreToShip: ["보물선으로 이동", "3 / 4"], deck: [state.carrying ? "화물함에 적재" : "적재 완료" , "4 / 4"],
     handoff: ["왕실 검사관 안내", "검사 준비"],
-    practiceComplete: ["예비검사 완료", "완료"], debrief: ["디브리핑", "완료"],
+    practiceComplete: [state.citFinished ? "본검사 완료" : "예비검사 완료", "완료"], debrief: ["디브리핑", "완료"],
   };
   const [title, progress] = labels[state.phase] || labels.intake;
   ui.questTitle.textContent = title;
@@ -653,9 +653,13 @@ function drawPracticeComplete() {
   background.addColorStop(0, "#dbe9ed"); background.addColorStop(1, "#a7c6d0");
   ctx.fillStyle = background; ctx.fillRect(0, 0, 960, 576);
   fillRounded(178, 156, 604, 250, 26, "rgba(255,255,255,.94)", "#bfd6de");
-  text("예비검사가 끝났습니다.", 480, 220, 27, "#173d59", "center");
-  text("실제 실험에서는 이제 검사 장비를 착용하고 본 검사를 시행합니다.", 480, 276, 14, "#42677d", "center");
-  text("본 검사 종료 후 연구자가 ‘항해 종료’를 눌러 절차를 마칩니다.", 480, 310, 14, "#42677d", "center");
+  if (state.citFinished) {
+    text("본검사가 끝났습니다.", 480, 220, 27, "#173d59", "center");
+    text("연구자가 ‘항해 종료’를 누를 때까지 잠시 기다려 주세요.", 480, 276, 14, "#42677d", "center");
+  } else {
+    text("예비검사가 끝났습니다.", 480, 220, 27, "#173d59", "center");
+    text(state.testMode ? "연구자 안내에 따라 본검사 시연을 이어갑니다." : "장비를 착용한 뒤 본검사를 진행합니다.", 480, 276, 14, "#42677d", "center");
+  }
   if (state.testMode) text("이 테스트 모드에서는 어떤 데이터도 저장하지 않습니다.", 480, 358, 12, "#6f8897", "center");
 }
 function drawDebrief() {
