@@ -13,15 +13,7 @@ export default function Page() {
 <main><section className={"hero"} aria-labelledby={"home"}><p className={"over"}>{"Quantitative and Forensic Psychology Lab"}</p>
 <h1 id={"home"}>{"QnFP Lab"}</h1><p className={"line"}>{"사람의 마음과 행동을 어떻게 측정하고 설명할까요?"}</p>
 </section>
-<section className={"welcome"} id={"research-questions"} aria-label={"연구 분야"}><div className={"papers"}><article><h4>{"계량심리학"}</h4><p>{"두 번의 점수가 다를 때, 실제 변화와 측정오차는 어떻게 구분할까요?"}</p>
-<a href={"https://doi.org/10.1007/s10865-025-00625-3"}>{"잠재변화 모형 연구"}</a></article>
-<article><h4>{"범죄심리학"}</h4><p>{"비행 경험이 ‘0회’라는 응답이 많은 자료는 어떻게 분석할까요?"}</p>
-<a href={"https://doi.org/10.16881/jss.2026.01.37.1.197"}>{"청소년 비행 자료 연구"}</a></article>
-<article><h4>{"생리데이터측정"}</h4><p>{"동공 반응을 볼 때 화면의 복잡성과 각성은 왜 함께 고려할까요?"}</p>
-<a href={"https://doi.org/10.14814/phy2.70793"}>{"동공 반응과 정서가 연구"}</a></article>
-<article><h4>{"조직·직무분석"}</h4><p>{"학대 사건에 대응하는 경찰관에게 어떤 역량이 필요할까요?"}</p>
-<a href={"https://doi.org/10.21181/KJPC.2023.32.2.101"} aria-label={"학대 사건 대응 전문성 강화를 위한 학대예방경찰관의 역량모형 질적 연구"}>{"학대예방경찰관 역량모형 연구"}</a></article>
-</div></section>
+<section className="research-orbits" aria-label="연구 분야"><fieldset className="orbit-field" aria-label="연구 분야 선택"><label className="orbit-node orbit-measure"><input type="radio" name="research-orbit" id="orbit-measure" aria-controls="orbit-panel-measure" /><span>측정·계량심리학</span></label><label className="orbit-node orbit-crime"><input type="radio" name="research-orbit" id="orbit-crime" aria-controls="orbit-panel-crime" /><span>범죄심리학</span></label><label className="orbit-node orbit-phys"><input type="radio" name="research-orbit" id="orbit-phys" aria-controls="orbit-panel-phys" /><span>생리심리학</span></label><label className="orbit-node orbit-org"><input type="radio" name="research-orbit" id="orbit-org" aria-controls="orbit-panel-org" /><span>산업·조직심리학</span></label></fieldset><div className="orbit-results"><p className="orbit-hint">분야를 누르면 관련 논문을 볼 수 있어요.</p><div className="orbit-panel" id="orbit-panel-measure" role="region" aria-label="측정·계량심리학 논문"><a href={"https://doi.org/10.1007/s10865-025-00625-3"}>{"잠재변화 모형 연구"}</a> <a href={"https://doi.org/10.15820/khjss.2025.51.2.004"}>성향점수매칭</a> <a href={"https://doi.org/10.1177/21582440251381692"}>스토킹 유형 연구</a></div><div className="orbit-panel" id="orbit-panel-crime" role="region" aria-label="범죄심리학 논문"><a href={"https://doi.org/10.16881/jss.2026.01.37.1.197"}>{"청소년 비행 자료 연구"}</a> <a href={"https://doi.org/10.1177/21582440251381692"}>스토킹 유형 연구</a></div><div className="orbit-panel" id="orbit-panel-phys" role="region" aria-label="생리심리학 논문"><a href={"https://kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003335710"}>진실성과 동공</a> <a href={"https://doi.org/10.1007/s10484-026-09780-y"}>1분 우울 선별</a> <a href={"https://doi.org/10.14814/phy2.70793"}>{"동공 반응과 정서가 연구"}</a></div><div className="orbit-panel" id="orbit-panel-org" role="region" aria-label="산업·조직심리학 논문"><a href={"https://doi.org/10.21181/KJPC.2023.32.2.101"} aria-label={"학대 사건 대응 전문성 강화를 위한 학대예방경찰관의 역량모형 질적 연구"}>{"학대예방경찰관 역량모형 연구"}</a></div></div></section>
 </main>
 <footer><span><span className={"wordmark"}>{"QnFP Lab"}</span>{" since 2020"}</span></footer>
 <HomeMenuBehavior />

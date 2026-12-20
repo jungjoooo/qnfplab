@@ -37,7 +37,7 @@ export default function Page() {
 <h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"한화진"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"amanda6864@naver.com"}</p>
 <div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"계량범죄"}</span><span>{"측정모형"}</span></div></div></article>
 </section>
-<a className={"group mt-16 flex flex-col items-center"} aria-label={"Back to Home"} href={"/"}><span className={chakra.className + " mb-3 text-xs text-black/45 opacity-0 transition group-hover:opacity-100"}>{"Back to Home"}</span><span className={"text-6xl transition group-hover:scale-110"}>{"🏡"}</span></a></div></div></main>
+<a className={"group mt-16 flex flex-col items-center"} aria-label={"Back to Home"} href={"/"}><span className={chakra.className + " mb-3 text-xs text-black/45 opacity-0 transition group-hover:opacity-100"}>{"Back to Home"}</span><span className={"text-4xl transition group-hover:scale-110"}>{"🏡"}</span></a></div></div></main>
     </>
   );
 }
