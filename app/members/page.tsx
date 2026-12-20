@@ -1,213 +1,43 @@
-import Image from "next/image";
-import Link from "next/link";
+import pageStyle from "./preview-style";
+import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { chakra } from "../fonts";
 
-const categories = [
-  "Lab Director",
-  "Postdoc.",
-  "Doctoral student",
-  "Master's student",
-];
+export const metadata: Metadata = { title: "Members · QnFP Lab" };
 
-const members = [
-  {
-    image: "/members/member1.png",
-    name: "조영일",
-    role: "Lab Director",
-    email: "yicho@dongguk.edu",
-    details: ["동국대학교 경찰행정학부 교수", "한국심리측정평가학회 회장"],
-    featured: true,
-  },
-  {
-    image: "/members/member2.png",
-    name: "조영선",
-    role: "Postdoc.",
-    email: "jo_oseon@naver.com",
-    details: ["상담심리학", "임상심리학", "측정심리학", "디지털 치료"],
-  },
-  {
-    image: "/members/member3.png",
-    name: "맹세호",
-    role: "Postdoc.",
-    email: "dev.psy511@gmail.com",
-    details: ["인지발달", "방법론", "Pupillometry", "Vocal biomarker"],
-  },
-  {
-    image: "/members/member4.png",
-    name: "박은서",
-    role: "Postdoc.",
-    email: "eun661784@gmail.com",
-    details: ["계량범죄", "계량심리", "범죄심리학"],
-  },
-  {
-    image: "/members/member5.png",
-    name: "김윤희",
-    role: "Doctoral student",
-    email: "uneekim92@gmail.com",
-    details: ["산업 및 조직심리학", "내부조사 및 감사", "관계범죄"],
-  },
-  {
-    image: "/members/member6.png",
-    name: "조원희",
-    role: "Doctoral student",
-    email: "jwonhee.cho@dgu.ac.kr",
-    details: ["산업 및 조직심리학", "기업범죄", "관계범죄"],
-  },
-  {
-    image: "/members/member7.png",
-    name: "문형진",
-    role: "Master's student",
-    email: "jellymoon99@naver.com",
-    details: ["범죄심리학", "교정심리"],
-  },
-  {
-    image: "/members/member8.png",
-    name: "유재효",
-    role: "Master's student",
-    email: "youjaehyo001@naver.com",
-    details: ["관계범죄", "다층모형"],
-  },
-  {
-    image: "/members/member9.jpg",
-    name: "이정주",
-    role: "Master's student",
-    email: "jung-joo@naver.com",
-    details: ["Pupillometry", "Emotion", "기계학습"],
-  },
-  {
-    image: "/members/member10new.jpeg",
-    name: "한화진",
-    role: "Master's student",
-    email: "amanda6864@naver.com",
-    details: ["계량범죄", "측정모형"],
-  },
-];
-
-export default function Members() {
+export default function Page() {
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-6 py-16 sm:px-8 lg:px-12">
-      <div
-        className={`${chakra.className} fixed left-8 top-8 z-10 text-3xl font-[600] tracking-wide text-black`}
-      >
-        QnFP Lab
-      </div>
-
-      <div className="grid items-start gap-14 lg:grid-cols-[220px_1fr]">
-        <aside className="hidden flex-col pt-20 lg:sticky lg:top-10 lg:flex lg:h-[calc(100vh-5rem)]">
-          <div>
-            <h1 className={`${chakra.className} text-4xl font-[600]`}>Members</h1>
-            <p className="mt-5 text-sm leading-6 text-black/45">
-              People working across measurement, forensic psychology, and
-              pupillometry.
-            </p>
-
-            <nav className="mt-12 space-y-6 border-t border-black/10 pt-8">
-              {categories.map((category) => (
-                <a
-                  key={category}
-                  href={`#${category.toLowerCase().replaceAll(" ", "-").replace(".", "")}`}
-                  className={`${chakra.className} block text-lg font-[500] transition hover:text-black/50`}
-                >
-                  {category}
-                </a>
-              ))}
-            </nav>
-          </div>
-
-          <Link
-            href="/"
-            className="group relative mt-12 flex justify-center lg:mt-auto"
-            aria-label="Back to Home"
-          >
-            <span
-              className={`${chakra.className} absolute -top-7 text-xs text-black/45 opacity-0 transition group-hover:opacity-100`}
-            >
-              Back to Home
-            </span>
-            <span className="text-6xl transition group-hover:scale-110">🏡</span>
-          </Link>
-        </aside>
-
-        <div>
-          <header className="mb-12 pt-20 lg:hidden">
-            <h1 className={`${chakra.className} text-4xl font-[600]`}>
-              Members
-            </h1>
-            <p className="mt-5 max-w-sm text-sm leading-6 text-black/45">
-              People working across measurement, forensic psychology, and
-              pupillometry.
-            </p>
-          </header>
-
-          <section className="grid grid-cols-1 border-l border-t border-black/10 sm:grid-cols-2 xl:grid-cols-3">
-            {members.map((member) => (
-              <article
-                key={member.email}
-                id={member.role.toLowerCase().replaceAll(" ", "-").replace(".", "")}
-                className={`group border-b border-r border-black/10 ${
-                  member.featured ? "xl:col-span-3" : ""
-                }`}
-              >
-                <div
-                  className={`relative ml-auto aspect-square overflow-hidden bg-neutral-100 ${
-                    member.featured ? "w-[58%] xl:w-[34%] xl:max-w-sm" : "w-[58%]"
-                  }`}
-                >
-                  <Image
-                    src={member.image}
-                    alt={member.name}
-                    fill
-                    sizes={
-                      member.featured
-                        ? "(min-width: 1280px) 34vw, (min-width: 640px) 50vw, 58vw"
-                        : "(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"
-                    }
-                    className="object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"
-                  />
-                </div>
-
-                <div
-                  className={`px-8 pb-8 pt-10 ${
-                    member.featured ? "min-h-64 xl:min-h-56 xl:px-12" : "min-h-64"
-                  }`}
-                >
-                  <p
-                    className={`${chakra.className} text-xs font-[500] uppercase text-black/35`}
-                  >
-                    {member.role}
-                  </p>
-                  <h2
-                    className={`${chakra.className} mt-6 text-4xl font-[600] leading-tight ${
-                      member.featured ? "xl:text-6xl" : ""
-                    }`}
-                  >
-                    {member.name}
-                  </h2>
-                  <p className="mt-3 text-lg text-black/45">{member.email}</p>
-                  <div className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55">
-                    {member.details.map((detail) => (
-                      <span key={detail}>{detail}</span>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </section>
-
-          <Link
-            href="/"
-            className="group mt-16 flex flex-col items-center lg:hidden"
-            aria-label="Back to Home"
-          >
-            <span
-              className={`${chakra.className} mb-3 text-xs text-black/45 opacity-0 transition group-hover:opacity-100`}
-            >
-              Back to Home
-            </span>
-            <span className="text-6xl transition group-hover:scale-110">🏡</span>
-          </Link>
-        </div>
-      </div>
-    </main>
+    <>
+<style>{pageStyle}</style>
+<main className={"mx-auto min-h-screen max-w-7xl px-6 py-16 sm:px-8 lg:px-12"}><div className={chakra.className + " fixed left-8 top-8 z-10 text-3xl font-[600] tracking-wide text-black"}>{"QnFP Lab"}</div><div className={"members-layout"}><div><section className={"member-grid border-l border-t border-black/10"} aria-label={"구성원"}><article id={"lab-director"} className={"group border-b border-r border-black/10"}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%] xl:w-[34%] xl:max-w-sm"}><img alt={"조영일"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 34vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember1.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember1.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember1.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember1.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember1.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember1.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember1.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember1.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember1.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember1.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember1.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64 xl:min-h-56 xl:px-12"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Lab Director"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight xl:text-6xl"}>{"조영일"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "232 76 72"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "244 207 50"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "39 150 93"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"yicho@dongguk.edu"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"동국대학교 경찰행정학부 교수"}</span><span>{"한국심리측정평가학회 회장"}</span></div></div></article>
+<article id={"postdoc"} className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"조영선"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"objectPosition": "center top", "position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember2.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember2.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember2.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember2.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember2.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember2.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember2.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember2.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember2.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember2.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember2.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Postdoc."}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"조영선"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"jo_oseon@naver.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"상담심리학"}</span><span>{"임상심리학"}</span><span>{"측정심리학"}</span><span>{"디지털 치료"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"맹세호"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember3.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember3.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember3.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember3.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember3.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember3.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember3.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember3.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember3.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember3.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember3.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Postdoc."}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"맹세호"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "232 76 72"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"dev.psy511@gmail.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"인지발달"}</span><span>{"방법론"}</span><span>{"Pupillometry"}</span><span>{"Vocal biomarker"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"박은서"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember4.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember4.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember4.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember4.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember4.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember4.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember4.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember4.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember4.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember4.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember4.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Postdoc."}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"박은서"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "244 207 50"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"eun661784@gmail.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"계량범죄"}</span><span>{"계량심리"}</span><span>{"범죄심리학"}</span></div></div></article>
+<article id={"doctoral-student"} className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"김윤희"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember5.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember5.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember5.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember5.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember5.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember5.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember5.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember5.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember5.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember5.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember5.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Doctoral student"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"김윤희"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "39 150 93"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "244 207 50"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"uneekim92@gmail.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"산업 및 조직심리학"}</span><span>{"내부조사 및 감사"}</span><span>{"관계범죄"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"조원희"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} src={"/members/member6.png"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Doctoral student"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"조원희"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "39 150 93"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "244 207 50"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"jwonhee.cho@dgu.ac.kr"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"산업 및 조직심리학"}</span><span>{"기업범죄"}</span><span>{"관계범죄"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"이정주"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember9.jpg&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember9.jpg&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember9.jpg&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Doctoral student"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"이정주"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "232 76 72"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"jung-joo@naver.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"Pupillometry"}</span><span>{"Emotion"}</span><span>{"기계학습"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"유재효"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember8.png&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember8.png&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember8.png&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember8.png&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember8.png&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember8.png&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember8.png&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember8.png&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember8.png&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember8.png&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember8.png&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Doctoral student"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"유재효"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "244 207 50"} as CSSProperties}></span><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"youjaehyo001@naver.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"관계범죄"}</span><span>{"다층모형"}</span></div></div></article>
+<article className={"group border-b border-r border-black/10 "}><div className={"relative ml-auto aspect-square overflow-hidden bg-neutral-100 w-[58%]"}><img alt={"한화진"} loading={"lazy"} decoding={"async"} className={"object-cover object-[center_28%] grayscale transition duration-500 group-hover:grayscale-0"} style={{"position": "absolute", "height": "100%", "width": "100%", "left": "0", "top": "0", "right": "0", "bottom": "0", "color": "transparent"}} sizes={"(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 58vw"} srcSet={"/_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=256&q=75 256w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=384&q=75 384w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=640&q=75 640w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=750&q=75 750w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=828&q=75 828w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=1080&q=75 1080w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=1200&q=75 1200w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=1920&q=75 1920w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=2048&q=75 2048w, /_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=3840&q=75 3840w"} src={"/_next/image?url=%2Fmembers%2Fmember10new.jpeg&w=3840&q=75"} /></div><div className={"px-8 pb-8 pt-10 min-h-64"}><p className={chakra.className + " text-xs font-[500] uppercase text-black/35"}>{"Doctoral student"}</p>
+<h2 className={chakra.className + " mt-6 text-4xl font-[600] leading-tight"}>{"한화진"}<span className={"member-dots"} aria-hidden={"true"}><span className={"member-dot"} style={{"--blush-rgb": "41 98 232"} as CSSProperties}></span></span></h2><p className={"mt-3 text-lg text-black/45"}>{"amanda6864@naver.com"}</p>
+<div className={"mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-black/55"}><span>{"계량범죄"}</span><span>{"측정모형"}</span></div></div></article>
+</section>
+<a className={"group mt-16 flex flex-col items-center"} aria-label={"Back to Home"} href={"/"}><span className={chakra.className + " mb-3 text-xs text-black/45 opacity-0 transition group-hover:opacity-100"}>{"Back to Home"}</span><span className={"text-6xl transition group-hover:scale-110"}>{"🏡"}</span></a></div></div></main>
+    </>
   );
 }

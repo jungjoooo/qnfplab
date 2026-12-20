@@ -1,79 +1,30 @@
-"use client";
+import pageStyle from "./preview-style";
+import type { Metadata } from "next";
+import HomeMenuBehavior from "./components/HomeMenuBehavior";
 
-import Link from "next/link";
-import { chakra } from "./fonts";
+export const metadata: Metadata = { title: "QnFP Lab" };
 
-const navItems = [
-  { href: "/vision", label: "Vision", meta: "What guides the lab" },
-  { href: "/research", label: "Research", meta: "Current questions" },
-  { href: "/members", label: "Members", meta: "People in the lab" },
-  { href: "/pupillometry", label: "Pupillometry", meta: "Measurement work" },
-  { href: "/publications", label: "Publications", meta: "Papers and output" },
-  { href: "/alumni", label: "Alumni", meta: "Former members" },
-];
-
-export default function Home() {
+export default function Page() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 py-16 sm:px-8 sm:py-24">
-      {/* ===== Header: Tree + Logo + Green Path + Postbox ===== */}
-      <div className="relative">
-        {/* 로고 */}
-        <h1
-          className={`${chakra.className} text-center text-[4.4rem] font-[600] leading-none tracking-wide sm:text-[5.8rem] lg:text-[6.6rem]`}
-        >
-          QnFP Lab
-        </h1>
-        <p className="mx-auto mt-8 max-w-2xl text-center text-base italic leading-7 text-gray-500 sm:text-lg">
-          Quantitative and forensic psychology lab studying measurable signals
-          of cognition, behavior, and pupil response.
-        </p>
-
-        {/* 길 + 오브젝트를 감싸는 래퍼 */}
-        <div className="relative mt-14 sm:mt-16">
-          {/* 🌱 초록색 길 (기준선) */}
-          <div
-            className="h-px w-full bg-gray-300"
-          />
-
-          {/* 📮 우편함 – 길 중앙 기준 */}
-          <Link
-            href="/contact"
-            className="absolute right-0 top-1/2 -translate-y-[100%] flex flex-col items-center group"
-            aria-label="Go to Contact Page"
-          >
-            <span
-              className={`${chakra.className} font-[300] text-xs text-gray-500 mb-4 opacity-0 group-hover:opacity-100 transition`}
-            >
-              Contact us
-            </span>
-            <span className="text-5xl sm:text-6xl transition group-hover:scale-110">
-              📮
-            </span>
-          </Link>
-        </div>
-      </div>
-
-      {/* ===== Icon Launcher ===== */}
-      <section className="mt-24 sm:mt-28">
-        <div className="grid grid-cols-1 border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-3">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex min-h-36 flex-col items-center justify-center border-b border-gray-200 px-6 py-9 text-center transition hover:bg-gray-50"
-            >
-              <span
-                className={`${chakra.className} block text-2xl font-[500] transition group-hover:text-gray-500`}
-              >
-                {item.label}
-              </span>
-              <span className="mt-3 block text-sm leading-6 text-gray-400">
-                {item.meta}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-    </main>
+    <>
+<style>{pageStyle}</style>
+<header className={"top"}><details className={"menu-toggle"}><summary><svg width={"18"} height={"18"} viewBox={"0 0 18 18"} aria-hidden={"true"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.3"} strokeLinecap={"round"}><path d={"M2.5 5h13M2.5 9h13M2.5 13h13"} /></svg>{"Menu"}</summary><nav aria-label={"Main menu"}><a href={"/research"}>{"Research"}</a><a href={"/members"}>{"Members"}</a><a href={"/publications"}>{"Publications"}</a><a href={"/alumni"}>{"Alumni"}</a></nav>
+</details><a className={"contact-link"} href={"/contact"}><span className={"mailbox"} aria-hidden={"true"}>{"📮"}</span>{"Contact"}</a></header>
+<main><section className={"hero"} aria-labelledby={"home"}><p className={"over"}>{"Quantitative and Forensic Psychology Lab"}</p>
+<h1 id={"home"}>{"QnFP Lab"}</h1><p className={"line"}>{"사람의 마음과 행동을 어떻게 측정하고 설명할까요?"}</p>
+</section>
+<section className={"welcome"} id={"research-questions"} aria-label={"연구 분야"}><div className={"papers"}><article><h4>{"계량심리학"}</h4><p>{"두 번의 점수가 다를 때, 실제 변화와 측정오차는 어떻게 구분할까요?"}</p>
+<a href={"https://doi.org/10.1007/s10865-025-00625-3"}>{"잠재변화 모형 연구"}</a></article>
+<article><h4>{"범죄심리학"}</h4><p>{"비행 경험이 ‘0회’라는 응답이 많은 자료는 어떻게 분석할까요?"}</p>
+<a href={"https://doi.org/10.16881/jss.2026.01.37.1.197"}>{"청소년 비행 자료 연구"}</a></article>
+<article><h4>{"생리데이터측정"}</h4><p>{"동공 반응을 볼 때 화면의 복잡성과 각성은 왜 함께 고려할까요?"}</p>
+<a href={"https://doi.org/10.14814/phy2.70793"}>{"동공 반응과 정서가 연구"}</a></article>
+<article><h4>{"조직·직무분석"}</h4><p>{"학대 사건에 대응하는 경찰관에게 어떤 역량이 필요할까요?"}</p>
+<a href={"https://doi.org/10.21181/KJPC.2023.32.2.101"} aria-label={"학대 사건 대응 전문성 강화를 위한 학대예방경찰관의 역량모형 질적 연구"}>{"학대예방경찰관 역량모형 연구"}</a></article>
+</div></section>
+</main>
+<footer><span><span className={"wordmark"}>{"QnFP Lab"}</span>{" since 2020"}</span></footer>
+<HomeMenuBehavior />
+    </>
   );
 }
